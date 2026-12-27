@@ -17,10 +17,10 @@ class StoreCase(unittest.TestCase):
         self.folder = Path(folder.name)
         self.store = connector.Store(self.folder / "data" / "connector.db")
 
-    def cli(self, *args, wait=0):
+    def cli(self, *args):
         out = io.StringIO()
         with redirect_stdout(out):
-            code = connector.main(list(args), store=self.store, wait=wait)
+            code = connector.main(list(args), store=self.store)
         return code, out.getvalue()
 
 
@@ -97,37 +97,26 @@ class HttpTest(StoreCase):
 
 
 class CliTest(StoreCase):
-    def test_cli_waiting(self):
+    def test_cli_queues_and_returns(self):
         code, out = self.cli('{"do": "settings", "skin": "jars"}')
-        waiting = self.store.pending()
-        self.assertEqual([{"do": "settings", "skin": "jars"}], [c["command"] for c in waiting])
+        self.assertEqual([{"do": "settings", "skin": "jars"}], [c["command"] for c in self.store.pending()])
         self.assertEqual(0, code)
-        self.assertIn("waiting", out.lower())
-        self.assertIn(str(waiting[0]["id"]), out)
+        self.assertIn("Queued 1 change", out)
 
-    def answer(self, message):
-        """Plays the phone: answers the next command it is given."""
-        def phone():
-            for _ in range(200):
-                commands = self.store.sync({}, [])
-                if commands:
-                    self.store.sync({}, [{"id": commands[0]["id"], "message": message}])
-                    return
-                connector.time.sleep(0.02)
-        thread = threading.Thread(target=phone)
-        thread.start()
-        self.addCleanup(thread.join)
+    def test_cli_queues_several_in_order(self):
+        code, out = self.cli('[{"do": "one"}, {"do": "two"}]')
+        self.assertEqual([{"do": "one"}, {"do": "two"}], [c["command"] for c in self.store.pending()])
+        self.assertEqual(0, code)
+        self.assertIn("Queued 2 changes", out)
 
-    def test_cli_applied(self):
-        self.answer("ok: settings changed")
-        self.assertEqual((0, "ok: settings changed\n"), self.cli('{"do": "settings"}', wait=5))
-
-    def test_cli_refused(self):
-        self.answer("error: name is empty")
-        self.assertEqual((1, "error: name is empty\n"), self.cli('{"do": "add"}', wait=5))
+    def test_status_shows_a_whole_batch(self):
+        ids = [self.store.add({}) for _ in range(30)]
+        self.store.sync({}, [{"id": i, "message": "ok: done"} for i in ids])
+        out = self.cli("status")[1]
+        self.assertTrue(all(str(i) in out for i in ids))
 
     def test_cli_rejects_non_objects(self):
-        for text in ("hello", "[]", "{", '{"qty": NaN}', '{"qty": 1e999}'):
+        for text in ("hello", "[]", "{", '[{"do": "one"}, 2]', '{"qty": NaN}', '{"qty": 1e999}'):
             code, _ = self.cli(text)
             self.assertEqual(2, code)
         self.assertEqual([], self.store.pending())

@@ -26,9 +26,10 @@ cd iosApp && xcodebuild -project iosApp.xcodeproj -scheme iosApp -sdk iphonesimu
 When the user asks to add, change, remove or look up anything in their app (recipes, meal plan, shopping, fridge, reminders, settings), use `./toolbox`. The app collects changes over Tailscale: about every 10 seconds while open, and roughly every 15 minutes when closed. Commands are in the tables below; `./toolbox --help` lists the rest.
 
 - Run `./toolbox show` first. Use its ids, and its `today` for dates: the phone may be in another time zone. Check its age, since the phone may have changed since.
-- Send one change per call: `./toolbox '<json>'`, or `./toolbox -` with the JSON on standard input when the text has quotes.
+- Queue changes with `./toolbox '<json>'`: one object, or a list for several, applied in order. Use `./toolbox -` with the JSON on standard input when the text has quotes.
+- Queue and move on: the user is happy for the phone to catch up when it next connects. Do not wait for it or send a change again.
 - Confirm before deleting unless the user clearly named the item. The answer holds the deleted item, so it can be added back.
-- If a change is reported as waiting, tell the user and do not send it again. `./toolbox status` shows the answer later. An `error:` means nothing changed.
+- `./toolbox status` shows what is waiting and how the phone answered. Check it before queueing more, and tell the user about any new `error:`, which means that change was not applied.
 - A reminder due within minutes needs the app opened to arrive in time.
 
 Omitted fields on `edit` stay as they are. `match` is an id or exact name.

@@ -2,7 +2,8 @@
 
   ./toolbox show [recipes|plan|shopping|fridge|reminders|settings]
   ./toolbox '{"do": "add", "type": "shopping", "name": "Oat milk", "qty": "2"}'
-  ./toolbox -              read one change from standard input
+  ./toolbox '[{...}, {...}]'   several changes, applied in order
+  ./toolbox -              read the change or changes from standard input
   ./toolbox status         changes still waiting, and the latest answers
   ./toolbox cancel ID      drop a change the phone has not been sent yet
   ./toolbox setup          write connector.properties and start the service
@@ -61,7 +62,7 @@ class Store:
         with closing(self._open()) as db:
             return self._pending(db)
 
-    def recent(self, count=10):
+    def recent(self, count=100):
         with closing(self._open()) as db:
             rows = db.execute("select id, result from commands where result is not null order by id desc limit ?", (count,))
             return rows.fetchall()
@@ -195,30 +196,25 @@ def show(store, section):
     return 0
 
 
-def send(store, text, wait):
+def send(store, text):
     try:
-        command = json.loads(text)
-        json.dumps(command, allow_nan=False)  # the phone cannot read those, and would be stuck on this change
+        commands = json.loads(text)
+        json.dumps(commands, allow_nan=False)  # the phone cannot read those, and would be stuck on this change
     except ValueError:
-        command = None
-    if not isinstance(command, dict):
-        print("Expected one change as a JSON object. See ./toolbox --help")
+        commands = None
+    if isinstance(commands, dict):
+        commands = [commands]
+    if not commands or not isinstance(commands, list) or not all(isinstance(c, dict) for c in commands):
+        print("Expected a change as a JSON object, or a list of them. See ./toolbox --help")
         return 2
-    command_id = store.add(command)
-    deadline = time.monotonic() + wait
-    while True:
-        result = store.result(command_id)
-        if result is not None:
-            print(result)
-            return 0 if result.startswith("ok") else 1
-        if time.monotonic() >= deadline:
-            break
-        time.sleep(0.2)
-    print(f"Waiting for the phone (change {command_id}). It will apply when the app next syncs, so do not send it again.")
+    for command in commands:
+        store.add(command)
+    count = len(commands)
+    print(f"Queued {count} change{'' if count == 1 else 's'}. The phone applies them when it next syncs; ./toolbox status shows its answers.")
     return 0
 
 
-def main(argv=None, store=None, wait=20):
+def main(argv=None, store=None):
     args = sys.argv[1:] if argv is None else argv
     if not args or args[0] in ("-h", "--help"):
         print(__doc__)
@@ -242,7 +238,7 @@ def main(argv=None, store=None, wait=20):
             return 1
         print("Cancelled.")
     elif len(args) == 1:
-        return send(store, sys.stdin.read() if args[0] == "-" else args[0], wait)
+        return send(store, sys.stdin.read() if args[0] == "-" else args[0])
     else:
         print(__doc__)
         return 2

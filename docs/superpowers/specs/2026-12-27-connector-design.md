@@ -1,6 +1,7 @@
 # Connector: tell an AI agent to change the app
 
-Status: built, not yet tried on the phone (plan, Task 5, steps 3 to 5).
+Status: built and working on the phone. Changes queued with the app closed arrived in one
+sync after about 13 minutes. Turning Tailscale off and on has not been tried.
 
 ## Why
 
@@ -30,8 +31,8 @@ app data leaves the user's own devices.
 
 ## How it behaves
 
-- `./toolbox '<json>'` queues one change, waits up to 20 seconds, and prints the phone's
-  answer, or says the change is waiting. `./toolbox show` prints the app's contents as last
+- `./toolbox '<json>'` queues one change, or a list of them, and returns at once.
+  `./toolbox status` shows the phone's answers. `./toolbox show` prints the app's contents as last
   sent, with their age.
 - The app syncs when opened, every 10 seconds while open, and about every 15 minutes in the
   background (Android may delay this). A reminder due sooner than that needs the app opened.
