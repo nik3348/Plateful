@@ -27,6 +27,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -58,11 +59,11 @@ fun Kicker(
     modifier: Modifier = Modifier
 ) {
     Text(
-        text = text.uppercase(),
+        text = ToolboxTheme.label(text),
         fontFamily = ToolboxTheme.mono,
         fontSize = 11.sp,
         fontWeight = FontWeight.SemiBold,
-        letterSpacing = 1.5.sp,
+        letterSpacing = ToolboxTheme.tracking(1.5.sp),
         color = color,
         modifier = modifier
     )
@@ -118,7 +119,7 @@ fun ChunkyButton(
 
     val textColor = if (enabled) {
         when (variant) {
-            "primary" -> Color.White
+            "primary" -> ToolboxTheme.onPrimary
             else -> ToolboxTheme.ink
         }
     } else {
@@ -128,24 +129,27 @@ fun ChunkyButton(
     val borderColor = if (LocalDarkMode.current) ToolboxTheme.control else ToolboxTheme.ink
     val border = if (enabled) {
         when (variant) {
-            "outline" -> Modifier.border(2.dp, borderColor, RoundedCornerShape(12.dp))
+            "outline" -> Modifier.border(ToolboxTheme.stroke(2.dp), borderColor, ToolboxTheme.corner(12.dp))
             "ghost" -> Modifier
-            else -> Modifier.border(1.5.dp, if (variant == "primary") palette.primary else borderColor, RoundedCornerShape(12.dp))
+            else -> Modifier.border(ToolboxTheme.stroke(1.5.dp), if (variant == "primary") palette.primary else borderColor, ToolboxTheme.corner(12.dp))
         }
     } else {
-        if (variant == "ghost") Modifier else Modifier.border(1.5.dp, ToolboxTheme.line, RoundedCornerShape(12.dp))
+        if (variant == "ghost") Modifier else Modifier.border(ToolboxTheme.stroke(1.5.dp), ToolboxTheme.line, ToolboxTheme.corner(12.dp))
     }
 
-    val offset = if (actualPressed) 4.dp else 0.dp
+    val raised = LocalSkin.current.shadows
+    val offset = if (actualPressed && raised) 4.dp else 0.dp
     val shadowOffset = if (actualPressed) 0.dp else 4.dp
 
     Box(
         modifier = modifier
+            // A flat button cannot sink when pressed, so it fades
+            .alpha(if (actualPressed && !raised) 0.6f else 1f)
             // Size to content: the inner shadow/body boxes use fillMaxSize, which
             // would otherwise greedily fill the incoming max width and starve siblings
             .then(if (fullWidth) Modifier.fillMaxWidth() else Modifier.width(IntrinsicSize.Max))
             .height(height)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(ToolboxTheme.corner(12.dp))
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -154,12 +158,12 @@ fun ChunkyButton(
             )
     ) {
         // Shadow (drawn underneath offset button)
-        if (variant != "ghost" && enabled && shadowOffset > 0.dp) {
+        if (raised && variant != "ghost" && enabled && shadowOffset > 0.dp) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(start = 4.dp, top = 4.dp)
-                    .background(sc, RoundedCornerShape(12.dp))
+                    .background(sc, ToolboxTheme.corner(12.dp))
             )
         }
 
@@ -167,9 +171,9 @@ fun ChunkyButton(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(end = if (actualPressed) 0.dp else 4.dp, bottom = if (actualPressed) 0.dp else 4.dp)
+                .padding(end = if (actualPressed || !raised) 0.dp else 4.dp, bottom = if (actualPressed || !raised) 0.dp else 4.dp)
                 .offset(x = offset, y = offset)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(ToolboxTheme.corner(12.dp))
                 .background(bg)
                 .then(border)
                 .padding(paddingValues),
@@ -185,12 +189,12 @@ fun ChunkyButton(
                     Spacer(modifier = Modifier.width(6.dp))
                 }
                 Text(
-                    text = text.uppercase(),
+                    text = ToolboxTheme.label(text),
                     color = textColor,
                     fontFamily = ToolboxTheme.mono,
                     fontSize = fontSize,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.2.sp
+                    letterSpacing = ToolboxTheme.tracking(1.2.sp)
                 )
             }
         }
@@ -205,9 +209,7 @@ fun Card(
     content: @Composable BoxScope.() -> Unit
 ) {
     val mod = modifier
-        .clip(RoundedCornerShape(16.dp))
-        .background(ToolboxTheme.surface)
-        .then(if (border) Modifier.border(1.dp, ToolboxTheme.line, RoundedCornerShape(16.dp)) else Modifier)
+        .cardFrame(if (border) ToolboxTheme.line else Color.Transparent)
         .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
 
     Box(modifier = mod, content = content)
@@ -238,7 +240,7 @@ fun Toggle(
                 .size(dot)
                 .offset(x = if (value) W - dot - 4.dp else 0.dp)
                 .clip(RoundedCornerShape(50))
-                .background(Color.White)
+                .background(if (value) ToolboxTheme.onPrimary else Color.White)
         )
     }
 }
@@ -254,7 +256,7 @@ fun Tag(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
-            .background(bg, RoundedCornerShape(6.dp))
+            .background(bg, ToolboxTheme.corner(6.dp))
             .padding(horizontal = 7.dp, vertical = 3.dp)
     ) {
         if (icon != null) {
@@ -262,11 +264,11 @@ fun Tag(
             Spacer(modifier = Modifier.width(3.dp))
         }
         Text(
-            text = text.uppercase(),
+            text = ToolboxTheme.label(text),
             fontFamily = ToolboxTheme.mono,
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
-            letterSpacing = 0.8.sp,
+            letterSpacing = ToolboxTheme.tracking(0.8.sp),
             color = color
         )
     }
@@ -284,25 +286,25 @@ fun FilterChip(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
         modifier = modifier
-            .clip(RoundedCornerShape(999.dp))
+            .clip(ToolboxTheme.corner(999.dp))
             .background(if (active) ToolboxTheme.ink else ToolboxTheme.surface)
-            .border(1.5.dp, if (active) ToolboxTheme.ink else ToolboxTheme.line, RoundedCornerShape(999.dp))
+            .border(ToolboxTheme.stroke(1.5.dp), if (active) ToolboxTheme.ink else ToolboxTheme.outline, ToolboxTheme.corner(999.dp))
             .clickable { onClick() }
             .padding(horizontal = 12.dp, vertical = 6.dp)
     ) {
         Text(
-            text = text.uppercase(),
+            text = ToolboxTheme.label(text),
             fontFamily = ToolboxTheme.mono,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
-            letterSpacing = 1.sp,
+            letterSpacing = ToolboxTheme.tracking(1.sp),
             color = if (active) ToolboxTheme.bg else ToolboxTheme.ink
         )
         if (count != null) {
             Spacer(modifier = Modifier.width(6.dp))
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
+                    .clip(ToolboxTheme.corner(999.dp))
                     .background(if (active) ToolboxTheme.ink.copy(alpha = 0.18f) else ToolboxTheme.bgSubtle)
                     .padding(horizontal = 5.dp)
             ) {
@@ -359,11 +361,11 @@ fun TextInput(
         modifier = modifier
             .onFocusChanged { isFocused = it.isFocused }
             .border(
-                1.5.dp,
-                if (isFocused) ToolboxTheme.activePalette.primary else ToolboxTheme.line,
-                RoundedCornerShape(10.dp)
+                ToolboxTheme.stroke(1.5.dp),
+                if (isFocused) ToolboxTheme.activePalette.primary else ToolboxTheme.outline,
+                ToolboxTheme.corner(10.dp)
             )
-            .background(ToolboxTheme.bg, RoundedCornerShape(10.dp))
+            .background(ToolboxTheme.bg, ToolboxTheme.corner(10.dp))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null
@@ -432,8 +434,8 @@ private fun PickerBox(
 ) {
     Box(
         modifier = modifier
-            .border(1.5.dp, ToolboxTheme.line, RoundedCornerShape(10.dp))
-            .background(ToolboxTheme.bg, RoundedCornerShape(10.dp))
+            .border(ToolboxTheme.stroke(1.5.dp), ToolboxTheme.outline, ToolboxTheme.corner(10.dp))
+            .background(ToolboxTheme.bg, ToolboxTheme.corner(10.dp))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -575,9 +577,9 @@ fun Sheet(
                         }
                     )
                 }
-                .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                .clip(RoundedCornerShape(topStart = ToolboxTheme.radius(24.dp), topEnd = ToolboxTheme.radius(24.dp)))
                 .background(ToolboxTheme.surface)
-                .border(1.dp, ToolboxTheme.line, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                .border(ToolboxTheme.stroke(1.dp), ToolboxTheme.line, RoundedCornerShape(topStart = ToolboxTheme.radius(24.dp), topEnd = ToolboxTheme.radius(24.dp)))
                 .pointerInput(Unit) {
                     detectTapGestures(onTap = { /* Prevent clicks through sheet */ })
                 }
@@ -588,7 +590,7 @@ fun Sheet(
                 Box(
                     modifier = Modifier
                         .size(36.dp, 4.dp)
-                        .clip(RoundedCornerShape(999.dp))
+                        .clip(ToolboxTheme.corner(999.dp))
                         .background(ToolboxTheme.dragHandle)
                         .align(Alignment.CenterHorizontally)
                 )

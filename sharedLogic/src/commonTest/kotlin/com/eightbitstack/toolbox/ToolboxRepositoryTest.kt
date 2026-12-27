@@ -221,6 +221,32 @@ class ToolboxRepositoryTest {
     }
 
     @Test
+    fun testSkinSavesAndReloads() {
+        val storage = MockStorage()
+        val repo = ToolboxRepository(storage)
+        assertEquals("paper", repo.state.settings.skin)
+
+        repo.setSkin("classic")
+
+        assertEquals("classic", ToolboxRepository(storage).state.settings.skin)
+    }
+
+    @Test
+    fun testDataSavedBeforeSkinsLoadsAsPaperWithNothingLost() {
+        val storage = MockStorage()
+        val repo = ToolboxRepository(storage)
+        repo.setAccent("forest")
+        repo.addRecipe("Mine", listOf(RecipeIngredient("Tofu", "1")), listOf("Cook."))
+        repo.setSkin("classic")
+        val saved = storage.getString("toolbox-state-v1")!!
+        storage.saveString("toolbox-state-v1", saved.lines().filterNot { it.startsWith("SKIN=") }.joinToString("\n"))
+
+        val old = ToolboxRepository(storage).state
+
+        assertEquals(repo.state.copy(settings = repo.state.settings.copy(skin = "paper")), old)
+    }
+
+    @Test
     fun testResetKeepsSettings() {
         val repo = ToolboxRepository(MockStorage())
         repo.setAccent("sunset")

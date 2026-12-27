@@ -5,7 +5,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -126,9 +125,9 @@ fun HomeScreen(
                         Box(
                             modifier = Modifier
                                 .size(34.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(ToolboxTheme.corner(10.dp))
                                 .background(ToolboxTheme.surface)
-                                .border(1.dp, ToolboxTheme.line, RoundedCornerShape(10.dp))
+                                .border(ToolboxTheme.stroke(1.dp), ToolboxTheme.line, ToolboxTheme.corner(10.dp))
                                 .clickable { onOpenSettings() },
                             contentAlignment = Alignment.Center
                         ) {
@@ -178,11 +177,11 @@ fun HomeScreen(
                             Box(
                                 modifier = Modifier
                                     .size(22.dp)
-                                    .clip(RoundedCornerShape(6.dp))
+                                    .clip(ToolboxTheme.corner(6.dp))
                                     .border(
-                                        1.5.dp,
-                                        if (isDone) ToolboxTheme.activePalette.primary else ToolboxTheme.line,
-                                        RoundedCornerShape(6.dp)
+                                        ToolboxTheme.stroke(1.5.dp),
+                                        if (isDone) ToolboxTheme.activePalette.primary else ToolboxTheme.outline,
+                                        ToolboxTheme.corner(6.dp)
                                     )
                                     .background(if (isDone) ToolboxTheme.activePalette.primary else Color.Transparent)
                                     .clickable { onToggleReminder(reminder.id) }
@@ -190,7 +189,7 @@ fun HomeScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 if (isDone) {
-                                    Text("✓", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text("✓", color = ToolboxTheme.onPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                             Spacer(modifier = Modifier.width(12.dp))
@@ -248,7 +247,7 @@ fun HomeScreen(
             }
             DashWidget(
                 kicker = "Today's meals",
-                kickerColor = ToolboxTheme.fridgeAccent,
+                kickerColor = ToolboxTheme.mealAccent,
                 countText = "${todaysMeals.size} planned",
                 onOpen = { onNavigate("mealplanner") },
                 isEmpty = todaysMeals.isEmpty(),
@@ -263,11 +262,11 @@ fun HomeScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = slotLabel.uppercase(),
+                                text = ToolboxTheme.label(slotLabel),
                                 fontFamily = ToolboxTheme.mono,
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.6.sp,
+                                letterSpacing = ToolboxTheme.tracking(0.6.sp),
                                 color = ToolboxTheme.inkMute,
                                 modifier = Modifier.width(72.dp)
                             )
@@ -322,7 +321,7 @@ fun HomeScreen(
                                     modifier = Modifier
                                         .size(8.dp)
                                         .clip(CircleShape)
-                                        .border(1.5.dp, ToolboxTheme.inkMute, CircleShape)
+                                        .border(ToolboxTheme.stroke(1.5.dp), ToolboxTheme.inkMute, CircleShape)
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Text(
@@ -398,8 +397,8 @@ fun HomeScreen(
                     ToolTile(
                         label = "Meal Planner",
                         sub = "Plan the week",
-                        color = ToolboxTheme.fridgeAccent,
-                        tint = ToolboxTheme.fridgeTint,
+                        color = ToolboxTheme.mealAccent,
+                        tint = ToolboxTheme.mealTint,
                         onClick = { onNavigate("mealplanner") },
                         modifier = Modifier.weight(1f)
                     )
@@ -459,9 +458,7 @@ fun ToolTile(
 ) {
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(ToolboxTheme.surface)
-            .border(1.dp, ToolboxTheme.line, RoundedCornerShape(16.dp))
+            .cardFrame()
             .clickable(enabled = !disabled) { onClick() }
             .padding(14.dp)
             .heightIn(min = 96.dp)
@@ -470,7 +467,7 @@ fun ToolTile(
             Box(
                 modifier = Modifier
                     .size(40.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(ToolboxTheme.corner(10.dp))
                     .background(tint),
                 contentAlignment = Alignment.Center
             ) {

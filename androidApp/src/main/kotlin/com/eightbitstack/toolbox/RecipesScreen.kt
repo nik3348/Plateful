@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
@@ -17,7 +16,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -74,7 +72,7 @@ fun RecipesScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 8.dp, vertical = 40.dp)
-                            .border(1.5.dp, ToolboxTheme.line, RoundedCornerShape(14.dp))
+                            .border(ToolboxTheme.stroke(1.5.dp), ToolboxTheme.line, ToolboxTheme.corner(14.dp))
                             .padding(16.dp),
                         contentAlignment = Alignment.Center
                     ) {
@@ -116,7 +114,7 @@ fun RecipesScreen(
                 },
                 text = "Add",
                 size = "sm",
-                icon = { Text("+", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp) },
+                icon = { Text("+", color = ToolboxTheme.onPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp) },
                 modifier = Modifier.width(80.dp)
             )
         }
@@ -230,7 +228,7 @@ fun RecipeDetail(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(ToolboxTheme.corner(12.dp))
                     .background(ToolboxTheme.bgSubtle)
                     .padding(horizontal = 14.dp, vertical = 6.dp)
             ) {
@@ -261,7 +259,7 @@ fun RecipeDetail(
                             fontFamily = ToolboxTheme.mono,
                             fontSize = 11.sp,
                             color = ToolboxTheme.inkMute,
-                            letterSpacing = 0.5.sp
+                            letterSpacing = ToolboxTheme.tracking(0.5.sp)
                         )
                     }
                     if (index != recipe.ingredients.lastIndex) {
@@ -458,7 +456,7 @@ fun RecipeForm(
                             Box(
                                 modifier = Modifier
                                     .size(32.dp)
-                                    .clip(RoundedCornerShape(6.dp))
+                                    .clip(ToolboxTheme.corner(6.dp))
                                     .background(ToolboxTheme.bgSubtle)
                                     .clickable {
                                         if (ingredients.size > 1) {
@@ -513,7 +511,7 @@ fun RecipeForm(
                             Box(
                                 modifier = Modifier
                                     .size(32.dp)
-                                    .clip(RoundedCornerShape(6.dp))
+                                    .clip(ToolboxTheme.corner(6.dp))
                                     .background(ToolboxTheme.bgSubtle)
                                     .clickable {
                                         if (steps.size > 1) steps.removeAt(index) else steps[0] = ""

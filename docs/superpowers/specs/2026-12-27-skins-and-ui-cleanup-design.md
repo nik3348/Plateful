@@ -1,6 +1,6 @@
 # Skins and UI cleanup
 
-Status: approved. Stage 1 is built and checked; stages 2 to 4 are not built yet.
+Status: approved. Stages 1 and 2 are built and checked; stages 3 and 4 are not built yet.
 
 ## Why
 

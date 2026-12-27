@@ -5,14 +5,12 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -91,7 +89,7 @@ fun MealPlannerScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 8.dp, vertical = 40.dp)
-                            .border(1.5.dp, ToolboxTheme.line, RoundedCornerShape(14.dp))
+                            .border(ToolboxTheme.stroke(1.5.dp), ToolboxTheme.line, ToolboxTheme.corner(14.dp))
                             .padding(16.dp),
                         contentAlignment = Alignment.Center
                     ) {
@@ -152,12 +150,12 @@ fun MealPlannerScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 4.dp)
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(ToolboxTheme.corner(12.dp))
                                 .background(if (selected) ToolboxTheme.activePaletteTint else ToolboxTheme.surface)
                                 .border(
-                                    1.dp,
+                                    ToolboxTheme.stroke(1.dp),
                                     if (selected) ToolboxTheme.activePaletteBorder else ToolboxTheme.line,
-                                    RoundedCornerShape(12.dp)
+                                    ToolboxTheme.corner(12.dp)
                                 )
                                 .clickable {
                                     onSetMealSlot(date, slot, recipe.id)
@@ -209,7 +207,7 @@ private fun DayCard(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(ToolboxTheme.corner(8.dp))
                         .clickable { onPick(slotId) }
                         .padding(vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -219,7 +217,7 @@ private fun DayCard(
                         fontFamily = ToolboxTheme.mono,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.5.sp,
+                        letterSpacing = ToolboxTheme.tracking(0.5.sp),
                         color = ToolboxTheme.inkMute,
                         modifier = Modifier.width(78.dp)
                     )

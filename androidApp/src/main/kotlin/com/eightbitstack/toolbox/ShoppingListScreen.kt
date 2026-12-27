@@ -5,7 +5,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.HorizontalDivider
@@ -95,7 +94,7 @@ fun ShoppingListScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 40.dp)
-                                .border(1.5.dp, ToolboxTheme.line, RoundedCornerShape(14.dp))
+                                .border(ToolboxTheme.stroke(1.5.dp), ToolboxTheme.line, ToolboxTheme.corner(14.dp))
                                 .padding(16.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -109,9 +108,7 @@ fun ShoppingListScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(ToolboxTheme.surface)
-                                .border(1.dp, ToolboxTheme.line, RoundedCornerShape(16.dp))
+                                .cardFrame()
                         ) {
                             Column {
                                 items.forEachIndexed { index, item ->
@@ -160,7 +157,7 @@ fun ShoppingListScreen(
                 },
                 text = "Add",
                 size = "sm",
-                icon = { Text("+", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp) },
+                icon = { Text("+", color = ToolboxTheme.onPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp) },
                 modifier = Modifier.width(80.dp)
             )
         }
@@ -223,11 +220,11 @@ fun ShoppingItemRow(
             Box(
                 modifier = Modifier
                     .size(22.dp)
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(ToolboxTheme.corner(6.dp))
                     .border(
-                        1.5.dp,
-                        if (item.checked) ToolboxTheme.activePalette.primary else ToolboxTheme.line,
-                        RoundedCornerShape(6.dp)
+                        ToolboxTheme.stroke(1.5.dp),
+                        if (item.checked) ToolboxTheme.activePalette.primary else ToolboxTheme.outline,
+                        ToolboxTheme.corner(6.dp)
                     )
                     .background(if (item.checked) ToolboxTheme.activePalette.primary else Color.Transparent)
                     .clickable { onToggle() }
@@ -235,7 +232,7 @@ fun ShoppingItemRow(
                 contentAlignment = Alignment.Center
             ) {
                 if (item.checked) {
-                    Text("✓", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("✓", color = ToolboxTheme.onPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
 
@@ -257,7 +254,7 @@ fun ShoppingItemRow(
                         fontSize = 10.sp,
                         color = ToolboxTheme.inkMute,
                         modifier = Modifier.padding(top = 1.dp),
-                        letterSpacing = 0.5.sp
+                        letterSpacing = ToolboxTheme.tracking(0.5.sp)
                     )
                 }
             }

@@ -282,6 +282,10 @@ class ToolboxRepository(private val storage: StorageProvider = KeyValueStorage()
         state = state.copy(settings = state.settings.copy(backgroundPattern = pattern))
     }
 
+    fun setSkin(skin: String) {
+        state = state.copy(settings = state.settings.copy(skin = skin))
+    }
+
     fun setExpiryNotifications(on: Boolean) {
         state = state.copy(settings = state.settings.copy(expiryNotificationsOn = on))
     }
@@ -408,6 +412,7 @@ class ToolboxRepository(private val storage: StorageProvider = KeyValueStorage()
         sb.append("DARKMODE=").append(s.settings.darkMode).append("\n")
         sb.append("FLOURISHES=").append(s.settings.showFlourishes).append("\n")
         sb.append("PATTERN=").append(escape(s.settings.backgroundPattern)).append("\n")
+        sb.append("SKIN=").append(escape(s.settings.skin)).append("\n")
         sb.append("EXPIRYNOTIFS=").append(s.settings.expiryNotificationsOn).append("\n")
         sb.append("SWIPE_SL=").append(escape(s.settings.swipe.shoppingLeft)).append("\n")
         sb.append("SWIPE_SR=").append(escape(s.settings.swipe.shoppingRight)).append("\n")
@@ -501,6 +506,8 @@ class ToolboxRepository(private val storage: StorageProvider = KeyValueStorage()
                     settings = settings.copy(showFlourishes = trimmed.substringAfter("FLOURISHES=").toBoolean())
                 } else if (trimmed.startsWith("PATTERN=")) {
                     settings = settings.copy(backgroundPattern = unescape(trimmed.substringAfter("PATTERN=")))
+                } else if (trimmed.startsWith("SKIN=")) {
+                    settings = settings.copy(skin = unescape(trimmed.substringAfter("SKIN=")))
                 } else if (trimmed.startsWith("EXPIRYNOTIFS=")) {
                     settings = settings.copy(expiryNotificationsOn = trimmed.substringAfter("EXPIRYNOTIFS=").toBoolean())
                 } else if (trimmed.startsWith("SWIPE_SL=")) {

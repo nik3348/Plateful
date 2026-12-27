@@ -7,14 +7,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -86,9 +84,9 @@ fun RemindersScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(ToolboxTheme.corner(14.dp))
                             .background(ToolboxTheme.activePaletteTint)
-                            .border(1.dp, ToolboxTheme.activePaletteBorder, RoundedCornerShape(14.dp))
+                            .border(ToolboxTheme.stroke(1.dp), ToolboxTheme.activePaletteBorder, ToolboxTheme.corner(14.dp))
                             .padding(horizontal = 14.dp, vertical = 10.dp)
                     ) {
                         Row(
@@ -100,9 +98,9 @@ fun RemindersScreen(
                                 Box(
                                     modifier = Modifier
                                         .size(32.dp)
-                                        .clip(RoundedCornerShape(8.dp))
+                                        .clip(ToolboxTheme.corner(8.dp))
                                         .background(ToolboxTheme.surface)
-                                        .border(1.dp, ToolboxTheme.activePaletteBorder, RoundedCornerShape(8.dp)),
+                                        .border(ToolboxTheme.stroke(1.dp), ToolboxTheme.activePaletteBorder, ToolboxTheme.corner(8.dp)),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text("🌙", fontSize = 16.sp)
@@ -137,9 +135,9 @@ fun RemindersScreen(
                         modifier = Modifier
                             .padding(horizontal = 8.dp)
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(ToolboxTheme.corner(14.dp))
                             .background(ToolboxTheme.danger.copy(alpha = 0.12f))
-                            .border(1.dp, ToolboxTheme.danger.copy(alpha = 0.4f), RoundedCornerShape(14.dp))
+                            .border(ToolboxTheme.stroke(1.dp), ToolboxTheme.danger.copy(alpha = 0.4f), ToolboxTheme.corner(14.dp))
                             .padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
@@ -209,7 +207,7 @@ fun RemindersScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 40.dp)
-                                .border(1.5.dp, ToolboxTheme.line, RoundedCornerShape(14.dp))
+                                .border(ToolboxTheme.stroke(1.5.dp), ToolboxTheme.line, ToolboxTheme.corner(14.dp))
                                 .padding(16.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -257,7 +255,7 @@ fun RemindersScreen(
                 },
                 text = "Nudge",
                 size = "sm",
-                icon = { Text("+", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp) },
+                icon = { Text("+", color = ToolboxTheme.onPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp) },
                 modifier = Modifier.width(80.dp)
             )
         }
@@ -311,18 +309,12 @@ fun ReminderCard(
     SwipeableRow(
         leftAction = actionFor(swipeLeft),
         rightAction = actionFor(swipeRight),
-        modifier = Modifier.clip(RoundedCornerShape(16.dp))
+        modifier = Modifier.clip(ToolboxTheme.corner(16.dp))
     ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(ToolboxTheme.surface)
-            .border(
-                1.dp,
-                if (expanded) ToolboxTheme.activePalette.border else ToolboxTheme.line,
-                RoundedCornerShape(16.dp)
-            )
+            .cardFrame(if (expanded) ToolboxTheme.activePalette.border else ToolboxTheme.line)
             .clickable { onExpand() }
     ) {
         Row(
@@ -387,12 +379,12 @@ fun ReminderCard(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier
                                         .weight(1f)
-                                        .clip(RoundedCornerShape(10.dp))
+                                        .clip(ToolboxTheme.corner(10.dp))
                                         .background(if (active) ToolboxTheme.activePaletteTint else ToolboxTheme.surface)
                                         .border(
-                                            1.5.dp,
+                                            ToolboxTheme.stroke(1.5.dp),
                                             if (active) ToolboxTheme.activePaletteBorder else ToolboxTheme.line,
-                                            RoundedCornerShape(10.dp)
+                                            ToolboxTheme.corner(10.dp)
                                         )
                                         .clickable { onSetMode(modeKey) }
                                         .padding(10.dp)
@@ -506,12 +498,12 @@ fun ReminderForm(
                             Row(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .clip(ToolboxTheme.corner(10.dp))
                                     .background(if (active) ToolboxTheme.activePaletteTint else ToolboxTheme.surface)
                                     .border(
-                                        1.5.dp,
+                                        ToolboxTheme.stroke(1.5.dp),
                                         if (active) ToolboxTheme.activePaletteBorder else ToolboxTheme.line,
-                                        RoundedCornerShape(10.dp)
+                                        ToolboxTheme.corner(10.dp)
                                     )
                                     .clickable { mode = modeKey }
                                     .padding(10.dp),

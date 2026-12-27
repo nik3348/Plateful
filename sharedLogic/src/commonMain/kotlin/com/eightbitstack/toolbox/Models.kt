@@ -100,7 +100,9 @@ data class AppSettings(
     val showFlourishes: Boolean = true,
     val backgroundPattern: String = "grid",
     val expiryNotificationsOn: Boolean = true,
-    val swipe: SwipeSettings = SwipeSettings()
+    val swipe: SwipeSettings = SwipeSettings(),
+    // "paper" or "classic"; the app falls back to paper for a name it does not know
+    val skin: String = "paper"
 )
 
 data class ToolboxState(

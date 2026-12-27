@@ -6,7 +6,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -96,17 +95,19 @@ fun App(
     // Appearance settings live in ToolboxState so they persist across launches
     val settings = appState.settings
     val accent = settings.accent
-    val showFlourishes = settings.showFlourishes
-    val backgroundPattern = settings.backgroundPattern
+    val skin = skinFor(settings.skin)
+    val showFlourishes = settings.showFlourishes && skin.customizable
+    val backgroundPattern = if (skin.customizable) settings.backgroundPattern else "plain"
     val darkMode = settings.darkMode
 
-    val activePalette = BrandPalettes[accent] ?: IndigoPalette
+    val activePalette = skin.colors(darkMode).palette ?: BrandPalettes[accent] ?: IndigoPalette
 
     LaunchedEffect(darkMode) {
         onDarkModeChanged?.invoke(darkMode)
     }
 
     CompositionLocalProvider(
+        LocalSkin provides skin,
         LocalBrandPalette provides activePalette,
         LocalShowFlourishes provides showFlourishes,
         LocalDarkMode provides darkMode
@@ -206,6 +207,8 @@ fun App(
                     "me" -> MeScreen(
                         onBack = { activeTab = "home" },
                         onReset = { repository.reset() },
+                        skin = skin,
+                        onSkinChange = { repository.setSkin(it) },
                         accent = accent,
                         onAccentChange = { repository.setAccent(it) },
                         showFlourishes = showFlourishes,
@@ -226,7 +229,7 @@ fun App(
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
                         .padding(start = 16.dp, end = 16.dp, bottom = 170.dp) // clears the add button
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(ToolboxTheme.corner(14.dp))
                         .background(ToolboxTheme.ink)
                         .semantics { liveRegion = LiveRegionMode.Polite },
                     verticalAlignment = Alignment.CenterVertically
@@ -260,9 +263,9 @@ fun App(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(999.dp))
+                        .clip(ToolboxTheme.corner(999.dp))
                         .background(ToolboxTheme.surface) // matches light/dark background
-                        .border(1.dp, ToolboxTheme.line, RoundedCornerShape(999.dp))
+                        .border(ToolboxTheme.stroke(1.dp), ToolboxTheme.line, ToolboxTheme.corner(999.dp))
                         .padding(horizontal = 8.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
@@ -279,7 +282,7 @@ fun App(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(999.dp))
+                                .clip(ToolboxTheme.corner(999.dp))
                                 .background(if (isActive) activePalette.primary else Color.Transparent)
                                 .clickable { activeTab = tabId }
                                 .padding(vertical = 8.dp),
@@ -289,16 +292,16 @@ fun App(
                                 Text(
                                     text = emoji,
                                     fontSize = 18.sp,
-                                    color = if (isActive) Color.White else ToolboxTheme.inkMute
+                                    color = if (isActive) ToolboxTheme.onPrimary else ToolboxTheme.inkMute
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
-                                    text = label.uppercase(),
+                                    text = ToolboxTheme.label(label),
                                     fontFamily = ToolboxTheme.mono,
                                     fontSize = 9.sp,
                                     fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.8.sp,
-                                    color = if (isActive) Color.White else ToolboxTheme.inkMute
+                                    letterSpacing = ToolboxTheme.tracking(0.8.sp),
+                                    color = if (isActive) ToolboxTheme.onPrimary else ToolboxTheme.inkMute
                                 )
                             }
                         }
