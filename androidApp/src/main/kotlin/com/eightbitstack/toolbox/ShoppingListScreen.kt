@@ -26,7 +26,10 @@ fun ShoppingListScreen(
     onToggleItem: (String) -> Unit,
     onDeleteItem: (String) -> Unit,
     onClearChecked: () -> Unit,
-    onCheckedToFridge: () -> Unit
+    onCheckedToFridge: () -> Unit,
+    onOpenSearch: () -> Unit,
+    openRequest: OpenRequest?,
+    onOpenHandled: () -> Unit
 ) {
     var expandedId by remember { mutableStateOf<String?>(null) }
     var editSheetOpen by remember { mutableStateOf(false) }
@@ -35,6 +38,14 @@ fun ShoppingListScreen(
     val items = state.shoppingList
     val checkedItems = items.filter { it.checked }
     val uncheckedItems = items.filter { !it.checked }
+
+    HandleOpenRequest(openRequest, onOpenHandled) { id ->
+        val item = state.shoppingList.firstOrNull { it.id == id }
+        if (id == null || item != null) {
+            editFor = item
+            editSheetOpen = true
+        }
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
@@ -68,10 +79,14 @@ fun ShoppingListScreen(
                                 lineHeight = 34.sp
                             )
                         }
-                        if (checkedItems.isNotEmpty()) {
-                            Row {
-                                ChunkyButton(onClick = onClearChecked, text = "Clear", variant = "ghost", size = "sm")
-                                ChunkyButton(onClick = onCheckedToFridge, text = "To fridge", variant = "outline", size = "sm")
+                        // Stacked, because all three do not fit beside the title on a narrow phone
+                        Column(horizontalAlignment = Alignment.End) {
+                            HeaderIcon("🔍", "Search", onOpenSearch)
+                            if (checkedItems.isNotEmpty()) {
+                                Row {
+                                    ChunkyButton(onClick = onClearChecked, text = "Clear", variant = "ghost", size = "sm")
+                                    ChunkyButton(onClick = onCheckedToFridge, text = "To fridge", variant = "outline", size = "sm")
+                                }
                             }
                         }
                     }

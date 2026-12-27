@@ -25,6 +25,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
+import java.time.LocalDate
 
 // One instance per process: each keeps the whole state in memory, so a second writer
 // would overwrite the first one's changes.
@@ -94,13 +95,63 @@ fun App(
     }
 
     var activeTab by remember { mutableStateOf("home") } // home is the recipe book
-    BackHandler(enabled = activeTab != "home") { activeTab = "home" }
+    // Where Back leads, for screens opened from another one. The tab bar starts afresh.
+    var history by remember { mutableStateOf(emptyList<String>()) }
+    var openRequest by remember { mutableStateOf<OpenRequest?>(null) }
+    var searchQuery by remember { mutableStateOf("") }
+    var calendarDay by remember { mutableStateOf(LocalDate.now()) }
+    fun switchTab(tab: String) {
+        history = emptyList()
+        activeTab = tab
+    }
+    fun goTo(tab: String) {
+        history = history + activeTab
+        activeTab = tab
+    }
+    fun back() {
+        activeTab = history.lastOrNull() ?: "home"
+        history = history.dropLast(1)
+    }
+    fun openItem(tab: String, id: String?) {
+        openRequest = OpenRequest(tab, id)
+        goTo(tab)
+    }
+    fun openSearch() {
+        searchQuery = ""
+        goTo("search")
+    }
+    fun openCalendar() {
+        calendarDay = LocalDate.now()
+        goTo("calendar")
+    }
+    BackHandler(enabled = activeTab != "home" || history.isNotEmpty()) { back() }
+
+    val clearChecked = { undoable("Checked items cleared") { repository.clearCheckedShoppingItems() } }
+    val checkedToFridge = { undoable("Moved to fridge") { repository.purchaseCheckedShoppingItems("fridge", "") } }
+    val sendWeekToList = { addToList { repository.sendPlannedMealsToShoppingList() } }
+    val addToPlan = { id: String, date: String, slot: String -> undoable("Added to plan") { repository.setMealSlot(date, slot, id) } }
+    val useFridgeItem = { id: String -> undoable("Removed from fridge") { repository.consumeFridge(id) } }
+    val buyAgain = { id: String -> undoable("Moved to shopping list") { repository.restockFridgeItem(id) } }
+    fun runAction(action: ActionId) = when (action) {
+        ActionId.NEW_RECIPE -> openItem("home", null)
+        ActionId.OPEN_PLAN -> goTo("mealplanner")
+        ActionId.OPEN_CALENDAR -> openCalendar()
+        ActionId.PLAN_TO_LIST -> sendWeekToList()
+        ActionId.NEW_SHOPPING -> openItem("shopping", null)
+        ActionId.CLEAR_TICKED -> clearChecked()
+        ActionId.TICKED_TO_FRIDGE -> checkedToFridge()
+        ActionId.NEW_FRIDGE -> openItem("fridge", null)
+        ActionId.NEW_REMINDER -> openItem("reminders", null)
+        ActionId.QUIET_HOURS -> repository.setQuiet(!repository.state.quietHoursOn)
+        ActionId.DARK_MODE -> repository.setDarkMode(!repository.state.settings.darkMode)
+        ActionId.OPEN_SETTINGS -> goTo("me")
+    }
 
     // Deep link from a tapped reminder notification. Consuming it resets the request
     // to null so the next tap (even for the same tab) re-triggers this effect.
     LaunchedEffect(requestedTab) {
         if (requestedTab != null) {
-            activeTab = requestedTab
+            switchTab(requestedTab)
             onRequestedTabHandled()
         }
     }
@@ -164,51 +215,100 @@ fun App(
                 when (activeTab) {
                     "reminders" -> RemindersScreen(
                         state = appState,
-                        onBack = { activeTab = "home" },
+                        onBack = ::back,
                         onSetQuiet = { repository.setQuiet(it) },
                         onSetOn = { id, on -> repository.setOn(id, on) },
                         onSetMode = { id, mode -> repository.setMode(id, mode) },
                         onDelete = { undoable("Reminder deleted") { repository.deleteReminder(it) } },
-                        onSaveReminder = { opened, title, time, repeat, mode -> repository.saveReminderForm(opened, title, time, repeat, mode) }
+                        onSaveReminder = { opened, title, time, repeat, mode -> repository.saveReminderForm(opened, title, time, repeat, mode) },
+                        openRequest = openRequest,
+                        onOpenHandled = { openRequest = null }
                     )
                     "shopping" -> ShoppingListScreen(
                         state = appState,
                         onSaveItem = { opened, name, qty -> repository.saveShoppingForm(opened, name, qty) },
                         onToggleItem = { repository.toggleShoppingItem(it) },
                         onDeleteItem = { undoable("Item deleted") { repository.deleteShoppingItem(it) } },
-                        onClearChecked = { undoable("Checked items cleared") { repository.clearCheckedShoppingItems() } },
-                        onCheckedToFridge = { undoable("Moved to fridge") { repository.purchaseCheckedShoppingItems("fridge", "") } }
+                        onClearChecked = clearChecked,
+                        onCheckedToFridge = checkedToFridge,
+                        onOpenSearch = ::openSearch,
+                        openRequest = openRequest,
+                        onOpenHandled = { openRequest = null }
                     )
                     "fridge" -> FridgeScreen(
                         state = appState,
-                        onUsed = { undoable("Removed from fridge") { repository.consumeFridge(it) } },
-                        onBuyAgain = { undoable("Moved to shopping list") { repository.restockFridgeItem(it) } },
-                        onSaveItem = { opened, name, qty, date, location -> repository.saveFridgeForm(opened, name, qty, date, location) }
+                        onUsed = useFridgeItem,
+                        onBuyAgain = buyAgain,
+                        onSaveItem = { opened, name, qty, date, location -> repository.saveFridgeForm(opened, name, qty, date, location) },
+                        onOpenSearch = ::openSearch,
+                        openRequest = openRequest,
+                        onOpenHandled = { openRequest = null }
                     )
                     "home" -> RecipesScreen(
                         state = appState,
                         onSaveRecipe = { opened, name, ingredients, steps -> repository.saveRecipeForm(opened, name, ingredients, steps) },
                         onDeleteRecipe = { undoable("Recipe deleted") { repository.deleteRecipe(it) } },
                         onSendToShoppingList = { addToList { repository.sendRecipeToShoppingList(it) } },
-                        onAddToMealPlan = { id, date, slot -> undoable("Added to plan") { repository.setMealSlot(date, slot, id) } },
-                        onOpenSettings = { activeTab = "me" },
+                        onAddToMealPlan = addToPlan,
+                        onOpenSettings = { goTo("me") },
+                        onOpenSearch = ::openSearch,
+                        onOpenCalendar = ::openCalendar,
+                        openRequest = openRequest,
+                        onOpenHandled = { openRequest = null },
                         widgets = {
                             HomeWidgets(
                                 state = appState,
-                                onNavigate = { activeTab = it },
+                                onNavigate = { goTo(it) },
                                 onToggleReminder = { repository.toggleDone(it) }
                             )
                         }
                     )
                     "mealplanner" -> MealPlannerScreen(
                         state = appState,
-                        onSetMealSlot = { date, slot, recipeId -> undoable("Added to plan") { repository.setMealSlot(date, slot, recipeId) } },
+                        onSetMealSlot = { date, slot, recipeId -> addToPlan(recipeId, date, slot) },
                         onClearMealSlot = { date, slot -> undoable("Meal cleared") { repository.clearMealSlot(date, slot) } },
                         onSendRecipeToShopping = { addToList { repository.sendRecipeToShoppingList(it) } },
-                        onSendWeekToShopping = { addToList { repository.sendPlannedMealsToShoppingList() } }
+                        onSendWeekToShopping = sendWeekToList,
+                        onOpenSearch = ::openSearch
+                    )
+                    "calendar" -> CalendarScreen(
+                        state = appState,
+                        today = LocalDate.now(),
+                        selected = calendarDay,
+                        onSelect = { calendarDay = it },
+                        onBack = ::back,
+                        onOpenRecipe = { openItem("home", it) },
+                        onOpenFridge = { openItem("fridge", it) },
+                        onOpenReminder = { openItem("reminders", it) }
+                    )
+                    "search" -> SearchScreen(
+                        state = appState,
+                        today = DateUtils.getTodayPlusDays(0),
+                        query = searchQuery,
+                        onQuery = { searchQuery = it },
+                        onBack = ::back,
+                        onOpen = { feature, id ->
+                            when (feature) {
+                                Feature.RECIPES -> openItem("home", id)
+                                Feature.PLAN -> appState.mealPlan.firstOrNull { it.id == id }?.let { openItem("home", it.recipeId) }
+                                Feature.SHOPPING -> openItem("shopping", id)
+                                Feature.FRIDGE -> openItem("fridge", id)
+                                Feature.REMINDERS -> openItem("reminders", id)
+                                Feature.SETTINGS -> {}
+                            }
+                        },
+                        onAction = ::runAction,
+                        onAddShopping = { undoable("Added to list") { repository.addShoppingItem(it, "1") } },
+                        onAddFridge = { undoable("Added to fridge") { repository.addFridge(it, "1", "", "fridge") } },
+                        onRecipeToList = { addToList { repository.sendRecipeToShoppingList(it) } },
+                        onPlanRecipe = addToPlan,
+                        onTickShopping = { repository.toggleShoppingItem(it) },
+                        onUsed = useFridgeItem,
+                        onBuyAgain = buyAgain,
+                        onReminderDone = { repository.toggleDone(it) }
                     )
                     "me" -> MeScreen(
-                        onBack = { activeTab = "home" },
+                        onBack = ::back,
                         onReset = { repository.reset() },
                         skin = skin,
                         onSkinChange = { repository.setSkin(it) },
@@ -285,7 +385,7 @@ fun App(
                                 .weight(1f)
                                 .clip(ToolboxTheme.corner(999.dp))
                                 .background(if (isActive) activePalette.primary else Color.Transparent)
-                                .clickable { activeTab = tabId }
+                                .clickable { switchTab(tabId) }
                                 .padding(vertical = 8.dp),
                             contentAlignment = Alignment.Center
                         ) {

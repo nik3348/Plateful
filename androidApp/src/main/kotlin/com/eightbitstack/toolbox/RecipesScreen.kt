@@ -18,8 +18,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -40,6 +38,10 @@ fun RecipesScreen(
     onSendToShoppingList: (String) -> Unit,
     onAddToMealPlan: (id: String, date: String, slot: String) -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenSearch: () -> Unit,
+    onOpenCalendar: () -> Unit,
+    openRequest: OpenRequest?,
+    onOpenHandled: () -> Unit,
     widgets: @Composable () -> Unit
 ) {
     var showAll by remember { mutableStateOf(false) }
@@ -51,6 +53,16 @@ fun RecipesScreen(
     val detail = state.recipes.firstOrNull { it.id == detailId }
 
     val recipes = remember(state.recipes) { state.recipes.sortedBy { it.name.lowercase() } }
+
+    HandleOpenRequest(openRequest, onOpenHandled) { id ->
+        if (id == null) {
+            editFor = null
+            editSheetOpen = true
+        } else {
+            detailId = id
+            detailSheetOpen = true
+        }
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
@@ -78,15 +90,9 @@ fun RecipesScreen(
                             lineHeight = 34.sp
                         )
                     }
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clickable(onClickLabel = "Open settings", role = Role.Button, onClick = onOpenSettings)
-                            .semantics { contentDescription = "Settings" },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("⚙", fontSize = 20.sp, color = ToolboxTheme.inkMute)
-                    }
+                    HeaderIcon("🔍", "Search", onOpenSearch)
+                    HeaderIcon("🗓", "Calendar", onOpenCalendar)
+                    HeaderIcon("⚙", "Settings", onOpenSettings)
                 }
             }
 

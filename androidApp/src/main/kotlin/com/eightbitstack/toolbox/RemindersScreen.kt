@@ -30,7 +30,9 @@ fun RemindersScreen(
     onSetOn: (String, Boolean) -> Unit,
     onSetMode: (String, String) -> Unit,
     onDelete: (String) -> Unit,
-    onSaveReminder: (opened: Reminder?, title: String, time: String, repeat: String, mode: String) -> Unit
+    onSaveReminder: (opened: Reminder?, title: String, time: String, repeat: String, mode: String) -> Unit,
+    openRequest: OpenRequest?,
+    onOpenHandled: () -> Unit
 ) {
     var filter by remember { mutableStateOf("all") }
     var expandedId by remember { mutableStateOf<String?>(null) }
@@ -56,6 +58,14 @@ fun RemindersScreen(
             "repeat" -> r.repeat.isNotEmpty()
             "off" -> !r.on
             else -> true
+        }
+    }
+
+    HandleOpenRequest(openRequest, onOpenHandled) { id ->
+        val item = state.reminders.firstOrNull { it.id == id }
+        if (id == null || item != null) {
+            editFor = item
+            sheetOpen = true
         }
     }
 

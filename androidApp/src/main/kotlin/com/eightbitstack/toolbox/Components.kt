@@ -294,6 +294,33 @@ fun BackButton(onBack: () -> Unit) {
     ChunkyButton(onClick = onBack, text = "← Back", variant = "ghost", size = "sm")
 }
 
+/** A small icon button for screen headers. */
+@Composable
+fun HeaderIcon(icon: String, label: String, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(icon, fontSize = 20.sp, color = ToolboxTheme.inkMute)
+    }
+}
+
+/** Asks the screen of [tab] to open an item, or a new form when [id] is null. */
+data class OpenRequest(val tab: String, val id: String?)
+
+@Composable
+fun HandleOpenRequest(request: OpenRequest?, onHandled: () -> Unit, open: (id: String?) -> Unit) {
+    LaunchedEffect(request) {
+        if (request != null) {
+            open(request.id)
+            onHandled()
+        }
+    }
+}
+
 /** The add button that floats above the tab bar. */
 @Composable
 fun BoxScope.AddButton(text: String, onClick: () -> Unit) {

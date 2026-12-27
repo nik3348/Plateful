@@ -32,7 +32,10 @@ fun FridgeScreen(
     state: ToolboxState,
     onUsed: (String) -> Unit,
     onBuyAgain: (String) -> Unit,
-    onSaveItem: (opened: FridgeItem?, name: String, qty: String, date: String, location: String) -> Unit
+    onSaveItem: (opened: FridgeItem?, name: String, qty: String, date: String, location: String) -> Unit,
+    onOpenSearch: () -> Unit,
+    openRequest: OpenRequest?,
+    onOpenHandled: () -> Unit
 ) {
     var expandedId by remember { mutableStateOf<String?>(null) }
     var sheetOpen by remember { mutableStateOf(false) }
@@ -43,24 +46,34 @@ fun FridgeScreen(
         state.fridge.sortedWith(compareBy({ it.expiry.ifEmpty { "9999" } }, { it.name.lowercase() }))
     }
 
+    HandleOpenRequest(openRequest, onOpenHandled) { id ->
+        val item = state.fridge.firstOrNull { it.id == id }
+        if (id == null || item != null) {
+            editFor = item
+            sheetOpen = true
+        }
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize().statusBarsPadding(),
             contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 10.dp, bottom = 170.dp)
         ) {
             item {
-                Column(modifier = Modifier.padding(vertical = 6.dp)) {
-                    Kicker(text = plural(items.size, "item"), color = ToolboxTheme.activePalette.primary)
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Fridge",
-                        fontFamily = ToolboxTheme.serif,
-                        fontSize = 32.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = ToolboxTheme.ink,
-                        lineHeight = 34.sp
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
+                Row(modifier = Modifier.padding(top = 6.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Kicker(text = plural(items.size, "item"), color = ToolboxTheme.activePalette.primary)
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Fridge",
+                            fontFamily = ToolboxTheme.serif,
+                            fontSize = 32.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = ToolboxTheme.ink,
+                            lineHeight = 34.sp
+                        )
+                    }
+                    HeaderIcon("🔍", "Search", onOpenSearch)
                 }
             }
             item {
