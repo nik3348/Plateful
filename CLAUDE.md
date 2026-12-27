@@ -93,8 +93,10 @@ If the stored string is missing or fails to parse, `getSeedState()` provides rea
 
 Use `ToolboxTheme.*` (e.g. `ToolboxTheme.surface`, `ToolboxTheme.corner(...)`) rather than hardcoded colors or shapes so every skin, dark mode and accent keeps working.
 
+Icons come only from `Glyph` in `Icons.kt`, drawn by `GlyphIcon` in a theme color. Don't use emoji or arrow characters as icons.
+
 ### Navigation
 
 There is no navigation library. `App.kt` holds an `activeTab` string and renders the active screen with a `when` expression. The bottom tab bar is also rendered inside `App.kt`. Screens opened from another one (`goTo`) are remembered so Back returns there; the tab bar (`switchTab`) starts afresh. To open an item or a new form on a screen, use `openItem(tab, id)`.
 
-Search and the calendar open from header icons. `Search.kt` decides what a query finds; add a new action to its `ActionId` and `appActions`, then handle it in `runAction` in `App.kt`. `CalendarDays.kt` decides what a day holds.
+Search is on the tab bar. The calendar and settings open from icons on the recipe book; the meal plan opens from its home widget or search. `Search.kt` decides what a query finds; add a new action to its `ActionId` and `appActions`, then handle it in `runAction` in `App.kt`. `CalendarDays.kt` decides what a day holds.

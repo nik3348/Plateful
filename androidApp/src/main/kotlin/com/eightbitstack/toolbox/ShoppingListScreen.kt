@@ -27,7 +27,6 @@ fun ShoppingListScreen(
     onDeleteItem: (String) -> Unit,
     onClearChecked: () -> Unit,
     onCheckedToFridge: () -> Unit,
-    onOpenSearch: () -> Unit,
     openRequest: OpenRequest?,
     onOpenHandled: () -> Unit
 ) {
@@ -79,14 +78,10 @@ fun ShoppingListScreen(
                                 lineHeight = 34.sp
                             )
                         }
-                        // Stacked, because all three do not fit beside the title on a narrow phone
-                        Column(horizontalAlignment = Alignment.End) {
-                            HeaderIcon("🔍", "Search", onOpenSearch)
-                            if (checkedItems.isNotEmpty()) {
-                                Row {
-                                    ChunkyButton(onClick = onClearChecked, text = "Clear", variant = "ghost", size = "sm")
-                                    ChunkyButton(onClick = onCheckedToFridge, text = "To fridge", variant = "outline", size = "sm")
-                                }
+                        if (checkedItems.isNotEmpty()) {
+                            Row {
+                                ChunkyButton(onClick = onClearChecked, text = "Clear", variant = "ghost", size = "sm")
+                                ChunkyButton(onClick = onCheckedToFridge, text = "To fridge", variant = "outline", size = "sm")
                             }
                         }
                     }
@@ -199,9 +194,9 @@ fun ShoppingItemRow(
     val accent = ToolboxTheme.activePalette.primary
 
     fun actionFor(key: String): SwipeAction? = when (key) {
-        "delete" -> SwipeAction("🗑", danger, onDelete)
-        "check" -> SwipeAction(if (item.checked) "↩" else "✓", ok, onToggle)
-        "edit" -> SwipeAction("✏️", accent, onEdit)
+        "delete" -> SwipeAction(Glyph.DELETE, danger, onDelete)
+        "check" -> SwipeAction(if (item.checked) Glyph.UNDO else Glyph.CHECK, ok, onToggle)
+        "edit" -> SwipeAction(Glyph.EDIT, accent, onEdit)
         else -> null
     }
 
@@ -242,13 +237,7 @@ fun ShoppingItemRow(
             }
 
             // Expand arrow
-            Text(
-                text = if (expanded) "↑" else "→",
-                fontFamily = ToolboxTheme.mono,
-                fontSize = 12.sp,
-                color = ToolboxTheme.inkMute,
-                modifier = Modifier.padding(start = 4.dp)
-            )
+            GlyphIcon(if (expanded) Glyph.DOWN else Glyph.RIGHT, size = 16.dp, modifier = Modifier.padding(start = 4.dp))
         }
 
         if (expanded) {

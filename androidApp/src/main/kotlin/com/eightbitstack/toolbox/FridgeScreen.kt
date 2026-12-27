@@ -33,7 +33,6 @@ fun FridgeScreen(
     onUsed: (String) -> Unit,
     onBuyAgain: (String) -> Unit,
     onSaveItem: (opened: FridgeItem?, name: String, qty: String, date: String, location: String) -> Unit,
-    onOpenSearch: () -> Unit,
     openRequest: OpenRequest?,
     onOpenHandled: () -> Unit
 ) {
@@ -60,20 +59,18 @@ fun FridgeScreen(
             contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 10.dp, bottom = 170.dp)
         ) {
             item {
-                Row(modifier = Modifier.padding(top = 6.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Kicker(text = plural(items.size, "item"), color = ToolboxTheme.activePalette.primary)
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "Fridge",
-                            fontFamily = ToolboxTheme.serif,
-                            fontSize = 32.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = ToolboxTheme.ink,
-                            lineHeight = 34.sp
-                        )
-                    }
-                    HeaderIcon("🔍", "Search", onOpenSearch)
+                Column(modifier = Modifier.padding(vertical = 6.dp)) {
+                    Kicker(text = plural(items.size, "item"), color = ToolboxTheme.activePalette.primary)
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Fridge",
+                        fontFamily = ToolboxTheme.serif,
+                        fontSize = 32.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = ToolboxTheme.ink,
+                        lineHeight = 34.sp
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
                 }
             }
             item {
@@ -150,9 +147,9 @@ private fun FridgeRow(
     val ok = ToolboxTheme.ok
     val accent = ToolboxTheme.activePalette.primary
     fun actionFor(key: String): SwipeAction? = when (key) {
-        "consume" -> SwipeAction("✓", ok, onUsed)
-        "restock" -> SwipeAction("🛒", accent, onBuyAgain)
-        "edit" -> SwipeAction("✏️", accent, onEdit)
+        "consume" -> SwipeAction(Glyph.CHECK, ok, onUsed)
+        "restock" -> SwipeAction(Glyph.LIST, accent, onBuyAgain)
+        "edit" -> SwipeAction(Glyph.EDIT, accent, onEdit)
         else -> null
     }
 

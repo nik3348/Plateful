@@ -23,7 +23,6 @@ fun SearchScreen(
     today: String,
     query: String,
     onQuery: (String) -> Unit,
-    onBack: () -> Unit,
     onOpen: (Feature, id: String) -> Unit,
     onAction: (ActionId) -> Unit,
     onAddShopping: (String) -> Unit,
@@ -53,7 +52,6 @@ fun SearchScreen(
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize().statusBarsPadding().imePadding().padding(horizontal = 8.dp)) {
             Row(modifier = Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                HeaderIcon("←", "Back", onBack)
                 TextInput(
                     value = query,
                     onChange = onQuery,
@@ -63,7 +61,7 @@ fun SearchScreen(
                     keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
                     autoFocus = focusAtStart
                 )
-                if (query.isNotEmpty()) HeaderIcon("✕", "Clear search") { onQuery("") }
+                if (query.isNotEmpty()) HeaderIcon(Glyph.CLOSE, "Clear search") { onQuery("") }
             }
 
             LazyColumn(
@@ -174,6 +172,6 @@ private fun ActionRow(label: String, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(text = label, fontSize = 14.sp, color = ToolboxTheme.ink, modifier = Modifier.weight(1f))
-        Text(text = "→", fontSize = 12.sp, color = ToolboxTheme.inkMute)
+        GlyphIcon(Glyph.RIGHT, size = 16.dp)
     }
 }

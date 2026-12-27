@@ -116,7 +116,7 @@ fun RemindersScreen(
                                         .border(ToolboxTheme.stroke(1.dp), ToolboxTheme.activePaletteBorder, ToolboxTheme.corner(8.dp)),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Text("🌙", fontSize = 16.sp)
+                                    GlyphIcon(Glyph.MOON, ToolboxTheme.activePalette.primary, size = 18.dp)
                                 }
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Column {
@@ -156,7 +156,7 @@ fun RemindersScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                            Text("🔔", fontSize = 16.sp)
+                            GlyphIcon(Glyph.BELL_OFF, ToolboxTheme.dangerText)
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
                                 Text(
@@ -297,9 +297,9 @@ fun ReminderCard(
     val accent = ToolboxTheme.activePalette.primary
 
     fun actionFor(key: String): SwipeAction? = when (key) {
-        "delete" -> SwipeAction("🗑", danger, onDelete)
-        "toggle" -> SwipeAction(if (r.on) "🔕" else "🔔", ok) { onToggle(!r.on) }
-        "edit" -> SwipeAction("✏️", accent, onEditDetails)
+        "delete" -> SwipeAction(Glyph.DELETE, danger, onDelete)
+        "toggle" -> SwipeAction(if (r.on) Glyph.BELL_OFF else Glyph.BELL, ok) { onToggle(!r.on) }
+        "edit" -> SwipeAction(Glyph.EDIT, accent, onEditDetails)
         else -> null
     }
 
@@ -341,13 +341,13 @@ fun ReminderCard(
                 ) {
                     Tag(
                         text = scheduleStr,
-                        icon = { Text("🕒", fontSize = 12.sp) }
+                        icon = { GlyphIcon(Glyph.CLOCK, size = 13.dp) }
                     )
                     Tag(
                         text = r.mode,
                         bg = ToolboxTheme.activePaletteTint,
                         color = ToolboxTheme.activePalette.primary,
-                        icon = { Text("🔕", fontSize = 12.sp) }
+                        icon = { GlyphIcon(alertGlyph(r.mode), ToolboxTheme.activePalette.primary, size = 13.dp) }
                     )
                 }
             }
@@ -392,15 +392,7 @@ fun ReminderCard(
                                         .clickable { onSetMode(modeKey) }
                                         .padding(10.dp)
                                 ) {
-                                    Text(
-                                        text = when (modeKey) {
-                                            "banner" -> "🔔"
-                                            "badge" -> "✨"
-                                            "buzz" -> "📳"
-                                            else -> "🔕"
-                                        },
-                                        fontSize = 14.sp
-                                    )
+                                    GlyphIcon(alertGlyph(modeKey), if (active) ToolboxTheme.activePalette.primary else ToolboxTheme.inkMute, size = 18.dp)
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Column {
                                         Text(
@@ -511,15 +503,7 @@ fun ReminderForm(
                                     .padding(10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = when (modeKey) {
-                                        "banner" -> "🔔"
-                                        "badge" -> "✨"
-                                        "buzz" -> "📳"
-                                        else -> "🔕"
-                                    },
-                                    fontSize = 14.sp
-                                )
+                                GlyphIcon(alertGlyph(modeKey), if (active) ToolboxTheme.activePalette.primary else ToolboxTheme.inkMute, size = 18.dp)
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = modeLabel,

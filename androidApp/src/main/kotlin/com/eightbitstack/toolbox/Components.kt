@@ -284,19 +284,25 @@ fun CheckBox(checked: Boolean, label: String, onToggle: () -> Unit) {
                 .background(if (checked) ToolboxTheme.activePalette.primary else Color.Transparent),
             contentAlignment = Alignment.Center
         ) {
-            if (checked) Text("✓", color = ToolboxTheme.onPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            if (checked) GlyphIcon(Glyph.CHECK, ToolboxTheme.onPrimary, size = 14.dp)
         }
     }
 }
 
 @Composable
 fun BackButton(onBack: () -> Unit) {
-    ChunkyButton(onClick = onBack, text = "← Back", variant = "ghost", size = "sm")
+    ChunkyButton(
+        onClick = onBack,
+        text = "Back",
+        variant = "ghost",
+        size = "sm",
+        icon = { GlyphIcon(Glyph.ARROW_LEFT, ToolboxTheme.ink, size = 14.dp) }
+    )
 }
 
 /** A small icon button for screen headers. */
 @Composable
-fun HeaderIcon(icon: String, label: String, onClick: () -> Unit) {
+fun HeaderIcon(icon: Glyph, label: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .size(48.dp)
@@ -304,7 +310,7 @@ fun HeaderIcon(icon: String, label: String, onClick: () -> Unit) {
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center
     ) {
-        Text(icon, fontSize = 20.sp, color = ToolboxTheme.inkMute)
+        GlyphIcon(icon, size = 22.dp)
     }
 }
 
@@ -328,7 +334,7 @@ fun BoxScope.AddButton(text: String, onClick: () -> Unit) {
         onClick = onClick,
         text = text,
         size = "sm",
-        icon = { Text("+", color = ToolboxTheme.onPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp) },
+        icon = { GlyphIcon(Glyph.PLUS, ToolboxTheme.onPrimary, size = 14.dp) },
         modifier = Modifier
             .align(Alignment.BottomEnd)
             .padding(bottom = 108.dp, end = 12.dp)
@@ -505,7 +511,7 @@ fun TextInput(
 @Composable
 fun DateField(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    PickerBox(icon = "📅", text = value, placeholder = "No date", modifier = modifier) {
+    PickerBox(icon = Glyph.CALENDAR, text = value, placeholder = "No date", modifier = modifier) {
         val (year, month, day) = value.ifEmpty { DateUtils.getTodayPlusDays(0) }.split("-").map { it.toInt() }
         DatePickerDialog(context, { _, y, m, d -> onChange("%04d-%02d-%02d".format(y, m + 1, d)) }, year, month - 1, day).show()
     }
@@ -518,7 +524,7 @@ fun TimeField(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    PickerBox(icon = "🕘", text = value, placeholder = "Select time", modifier = modifier) {
+    PickerBox(icon = Glyph.CLOCK, text = value, placeholder = "Select time", modifier = modifier) {
         val parts = value.split(":")
         TimePickerDialog(
             context,
@@ -532,7 +538,7 @@ fun TimeField(
 
 @Composable
 private fun PickerBox(
-    icon: String,
+    icon: Glyph,
     text: String,
     placeholder: String,
     modifier: Modifier,
@@ -550,11 +556,8 @@ private fun PickerBox(
             .padding(horizontal = 12.dp, vertical = 10.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = icon,
-                fontSize = 14.sp,
-                modifier = Modifier.padding(end = 8.dp)
-            )
+            GlyphIcon(icon, size = 16.dp)
+            Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = text.ifEmpty { placeholder },
                 fontSize = 15.sp,
@@ -739,7 +742,7 @@ fun Sheet(
 }
 
 data class SwipeAction(
-    val icon: String,
+    val icon: Glyph,
     val color: Color,
     val onTrigger: () -> Unit
 )
@@ -771,11 +774,9 @@ fun SwipeableRow(
                     .background(action.color),
                 contentAlignment = if (isLeft) Alignment.CenterEnd else Alignment.CenterStart
             ) {
-                Text(
-                    text = action.icon,
-                    fontSize = 22.sp,
-                    modifier = Modifier.padding(horizontal = 24.dp)
-                )
+                Box(modifier = Modifier.padding(horizontal = 24.dp)) {
+                    GlyphIcon(action.icon, readableOn(action.color), size = 24.dp)
+                }
             }
         }
 
@@ -808,36 +809,5 @@ fun SwipeableRow(
         ) {
             content()
         }
-    }
-}
-
-@Composable
-fun ToolboxMark(
-    size: Dp = 22.dp,
-    modifier: Modifier = Modifier
-) {
-    Text(
-        text = "🕹",
-        fontSize = size.value.sp,
-        modifier = modifier
-    )
-}
-
-// Vector Icon Canvas definitions to avoid drawing external PNGs
-@Composable
-fun IconBell(color: Color = ToolboxTheme.ink, size: Dp = 18.dp) {
-    Canvas(modifier = Modifier.size(size)) {
-        val path = Path().apply {
-            moveTo(size.toPx() * 0.25f, size.toPx() * 0.75f)
-            lineTo(size.toPx() * 0.75f, size.toPx() * 0.75f)
-        }
-        drawPath(path, color, style = Stroke(width = 2.dp.toPx()))
-    }
-}
-
-@Composable
-fun IconHome(color: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier.size(18.dp)) {
-        drawRect(color, size = this.size, style = Stroke(2.dp.toPx()))
     }
 }

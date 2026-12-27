@@ -103,7 +103,7 @@ fun MeScreen(
                             .background(ToolboxTheme.activePalette.primary, ToolboxTheme.corner(12.dp)),
                         contentAlignment = Alignment.Center
                     ) {
-                        ToolboxMark(size = 22.dp)
+                        GlyphIcon(Glyph.JOYSTICK, ToolboxTheme.onPrimary, size = 26.dp)
                     }
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
@@ -280,13 +280,7 @@ private fun SwipeScreenConfig(
             color = ToolboxTheme.ink
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = "←  Left",
-                fontFamily = ToolboxTheme.mono,
-                fontSize = 12.sp,
-                color = ToolboxTheme.inkMute,
-                modifier = Modifier.width(56.dp)
-            )
+            SwipeDirection(Glyph.ARROW_LEFT, "Left")
             LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 items(options) { (key, label) ->
                     FilterChip(
@@ -298,13 +292,7 @@ private fun SwipeScreenConfig(
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = "→  Right",
-                fontFamily = ToolboxTheme.mono,
-                fontSize = 12.sp,
-                color = ToolboxTheme.inkMute,
-                modifier = Modifier.width(56.dp)
-            )
+            SwipeDirection(Glyph.ARROW_RIGHT, "Right")
             LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 items(options) { (key, label) ->
                     FilterChip(
@@ -315,6 +303,18 @@ private fun SwipeScreenConfig(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SwipeDirection(glyph: Glyph, label: String) {
+    Row(
+        modifier = Modifier.width(64.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        GlyphIcon(glyph, size = 14.dp)
+        Text(text = label, fontFamily = ToolboxTheme.mono, fontSize = 12.sp, color = ToolboxTheme.inkMute)
     }
 }
 

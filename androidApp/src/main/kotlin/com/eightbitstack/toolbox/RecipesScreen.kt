@@ -38,7 +38,6 @@ fun RecipesScreen(
     onSendToShoppingList: (String) -> Unit,
     onAddToMealPlan: (id: String, date: String, slot: String) -> Unit,
     onOpenSettings: () -> Unit,
-    onOpenSearch: () -> Unit,
     onOpenCalendar: () -> Unit,
     openRequest: OpenRequest?,
     onOpenHandled: () -> Unit,
@@ -90,9 +89,8 @@ fun RecipesScreen(
                             lineHeight = 34.sp
                         )
                     }
-                    HeaderIcon("🔍", "Search", onOpenSearch)
-                    HeaderIcon("🗓", "Calendar", onOpenCalendar)
-                    HeaderIcon("⚙", "Settings", onOpenSettings)
+                    HeaderIcon(Glyph.CALENDAR, "Calendar", onOpenCalendar)
+                    HeaderIcon(Glyph.SETTINGS, "Settings", onOpenSettings)
                 }
             }
 
@@ -227,13 +225,7 @@ fun RecipeCard(
                     if (recipe.steps.isNotEmpty()) Tag(text = plural(recipe.steps.size, "step"))
                 }
             }
-            Text(
-                text = "→",
-                fontFamily = ToolboxTheme.mono,
-                fontSize = 12.sp,
-                color = ToolboxTheme.inkMute,
-                modifier = Modifier.padding(start = 4.dp)
-            )
+            GlyphIcon(Glyph.RIGHT, size = 16.dp, modifier = Modifier.padding(start = 4.dp))
         }
     }
 }
@@ -557,7 +549,7 @@ fun RecipeForm(
                                     },
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text("✕", fontSize = 14.sp, color = ToolboxTheme.inkMute)
+                                GlyphIcon(Glyph.CLOSE, size = 16.dp)
                             }
                         }
                     }
@@ -606,7 +598,7 @@ fun RecipeForm(
                                     },
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text("✕", fontSize = 14.sp, color = ToolboxTheme.inkMute)
+                                GlyphIcon(Glyph.CLOSE, size = 16.dp)
                             }
                         }
                     }

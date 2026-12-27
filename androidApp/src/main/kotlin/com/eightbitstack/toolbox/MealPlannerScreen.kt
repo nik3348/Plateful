@@ -26,7 +26,7 @@ fun MealPlannerScreen(
     onClearMealSlot: (date: String, slot: String) -> Unit,
     onSendWeekToShopping: () -> Unit,
     onSendRecipeToShopping: (String) -> Unit,
-    onOpenSearch: () -> Unit
+    onBack: () -> Unit
 ) {
     // The (date, slot) that was tapped, and its recipe. Without one, the sheet picks a recipe.
     // Both stay set while the sheet slides away, so it does not change on the way out.
@@ -52,6 +52,7 @@ fun MealPlannerScreen(
             // Header
             item {
                 Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+                    BackButton(onBack)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -69,16 +70,13 @@ fun MealPlannerScreen(
                                 lineHeight = 34.sp
                             )
                         }
-                        Column(horizontalAlignment = Alignment.End) {
-                            HeaderIcon("🔍", "Search", onOpenSearch)
-                            if (plannedCount > 0) {
-                                ChunkyButton(
-                                    onClick = onSendWeekToShopping,
-                                    text = "Add to list",
-                                    size = "sm",
-                                    icon = { Text("🛒", fontSize = 12.sp) }
-                                )
-                            }
+                        if (plannedCount > 0) {
+                            ChunkyButton(
+                                onClick = onSendWeekToShopping,
+                                text = "Add to list",
+                                size = "sm",
+                                icon = { GlyphIcon(Glyph.LIST, ToolboxTheme.onPrimary, size = 14.dp) }
+                            )
                         }
                     }
                 }

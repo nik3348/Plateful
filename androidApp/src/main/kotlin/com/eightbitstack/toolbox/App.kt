@@ -102,6 +102,7 @@ fun App(
     var calendarDay by remember { mutableStateOf(LocalDate.now()) }
     fun switchTab(tab: String) {
         history = emptyList()
+        searchQuery = ""
         activeTab = tab
     }
     fun goTo(tab: String) {
@@ -115,10 +116,6 @@ fun App(
     fun openItem(tab: String, id: String?) {
         openRequest = OpenRequest(tab, id)
         goTo(tab)
-    }
-    fun openSearch() {
-        searchQuery = ""
-        goTo("search")
     }
     fun openCalendar() {
         calendarDay = LocalDate.now()
@@ -231,7 +228,6 @@ fun App(
                         onDeleteItem = { undoable("Item deleted") { repository.deleteShoppingItem(it) } },
                         onClearChecked = clearChecked,
                         onCheckedToFridge = checkedToFridge,
-                        onOpenSearch = ::openSearch,
                         openRequest = openRequest,
                         onOpenHandled = { openRequest = null }
                     )
@@ -240,7 +236,6 @@ fun App(
                         onUsed = useFridgeItem,
                         onBuyAgain = buyAgain,
                         onSaveItem = { opened, name, qty, date, location -> repository.saveFridgeForm(opened, name, qty, date, location) },
-                        onOpenSearch = ::openSearch,
                         openRequest = openRequest,
                         onOpenHandled = { openRequest = null }
                     )
@@ -251,7 +246,6 @@ fun App(
                         onSendToShoppingList = { addToList { repository.sendRecipeToShoppingList(it) } },
                         onAddToMealPlan = addToPlan,
                         onOpenSettings = { goTo("me") },
-                        onOpenSearch = ::openSearch,
                         onOpenCalendar = ::openCalendar,
                         openRequest = openRequest,
                         onOpenHandled = { openRequest = null },
@@ -269,7 +263,7 @@ fun App(
                         onClearMealSlot = { date, slot -> undoable("Meal cleared") { repository.clearMealSlot(date, slot) } },
                         onSendRecipeToShopping = { addToList { repository.sendRecipeToShoppingList(it) } },
                         onSendWeekToShopping = sendWeekToList,
-                        onOpenSearch = ::openSearch
+                        onBack = ::back
                     )
                     "calendar" -> CalendarScreen(
                         state = appState,
@@ -286,7 +280,6 @@ fun App(
                         today = DateUtils.getTodayPlusDays(0),
                         query = searchQuery,
                         onQuery = { searchQuery = it },
-                        onBack = ::back,
                         onOpen = { feature, id ->
                             when (feature) {
                                 Feature.RECIPES -> openItem("home", id)
@@ -372,13 +365,13 @@ fun App(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     val tabs = listOf(
-                        Triple("home", "Recipes", "🍳"),
-                        Triple("mealplanner", "Plan", "📅"),
-                        Triple("shopping", "List", "🛒"),
-                        Triple("fridge", "Fridge", "❄")
+                        Triple("home", "Recipes", Glyph.RECIPES),
+                        Triple("search", "Search", Glyph.SEARCH),
+                        Triple("shopping", "List", Glyph.LIST),
+                        Triple("fridge", "Fridge", Glyph.FRIDGE)
                     )
 
-                    tabs.forEach { (tabId, label, emoji) ->
+                    tabs.forEach { (tabId, label, icon) ->
                         val isActive = activeTab == tabId
                         Box(
                             modifier = Modifier
@@ -390,12 +383,8 @@ fun App(
                             contentAlignment = Alignment.Center
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    text = emoji,
-                                    fontSize = 18.sp,
-                                    color = if (isActive) ToolboxTheme.onPrimary else ToolboxTheme.inkMute
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
+                                GlyphIcon(icon, if (isActive) ToolboxTheme.onPrimary else ToolboxTheme.inkMute, size = 22.dp)
+                                Spacer(modifier = Modifier.height(3.dp))
                                 Text(
                                     text = ToolboxTheme.label(label),
                                     fontFamily = ToolboxTheme.mono,

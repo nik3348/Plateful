@@ -68,8 +68,8 @@ fun CalendarScreen(
                     if (selected != today) {
                         ChunkyButton(onClick = { onSelect(today) }, text = "Today", variant = "ghost", size = "sm")
                     }
-                    HeaderIcon("‹", "Previous month") { show(month.minusMonths(1)) }
-                    HeaderIcon("›", "Next month") { show(month.plusMonths(1)) }
+                    HeaderIcon(Glyph.LEFT, "Previous month") { show(month.minusMonths(1)) }
+                    HeaderIcon(Glyph.RIGHT, "Next month") { show(month.plusMonths(1)) }
                 }
             }
         }

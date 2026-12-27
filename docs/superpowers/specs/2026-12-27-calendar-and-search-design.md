@@ -22,8 +22,11 @@ without Undo.
 
 ## Where the icons go
 
-Recipe book header: 🔍 🗓 ⚙. The Plan, List and Fridge headers get 🔍 only. The bottom
-bar does not change. Back returns to the screen you came from, with the search text or
+Changed after first use: Search takes Plan's place on the bottom bar, and the recipe
+book header has calendar and settings. The meal plan opens from its home widget or from
+search. All icons are one drawn set in the skin's colors, not emoji.
+
+Back returns to the screen you came from, with the search text or
 chosen day still there.
 
 ## Calendar
