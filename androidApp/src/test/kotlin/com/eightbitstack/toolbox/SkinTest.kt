@@ -22,7 +22,7 @@ class SkinTest {
             val backgrounds = listOf(c.bg, c.surface) + if (skin === ClassicSkin) emptyList() else listOf(c.bgSubtle)
             val pairs = backgrounds.flatMap { bg ->
                 listOf(c.ink to bg, c.inkSoft to bg, c.inkMute to bg)
-            } + (c.onPrimary to button)
+            } + (c.onPrimary to button) + (dangerText(dark) to c.surface)
             pairs.forEach { (text, bg) ->
                 assertTrue(contrast(text, bg) >= 4.5f, "$id dark=$dark: $text on $bg is ${contrast(text, bg)}")
             }

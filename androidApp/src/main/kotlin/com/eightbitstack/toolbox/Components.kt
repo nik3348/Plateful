@@ -1,5 +1,6 @@
 package com.eightbitstack.toolbox
 
+import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
@@ -17,6 +18,8 @@ import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -44,6 +47,9 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import kotlin.math.roundToInt
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,7 +67,7 @@ fun Kicker(
     Text(
         text = ToolboxTheme.label(text),
         fontFamily = ToolboxTheme.mono,
-        fontSize = 11.sp,
+        fontSize = 12.sp,
         fontWeight = FontWeight.SemiBold,
         letterSpacing = ToolboxTheme.tracking(1.5.sp),
         color = color,
@@ -74,11 +80,10 @@ fun ChunkyButton(
     onClick: () -> Unit,
     text: String,
     modifier: Modifier = Modifier,
-    variant: String = "primary", // "primary", "outline", "ghost"
+    variant: String = "primary", // "primary", "outline", "ghost", "danger"
     size: String = "md", // "sm", "md", "lg"
     icon: (@Composable () -> Unit)? = null,
     fullWidth: Boolean = false,
-    shadowColor: Color? = null,
     enabled: Boolean = true,
     pressed: Boolean = false
 ) {
@@ -87,12 +92,13 @@ fun ChunkyButton(
     val actualPressed = (isPressedInteraction || pressed) && enabled
 
     val palette = ToolboxTheme.activePalette
-    val sc = if (enabled) (shadowColor ?: if (variant == "primary") palette.deep else ToolboxTheme.shadowBase) else Color.Transparent
+    val flat = variant == "ghost" || variant == "danger"
+    val sc = if (enabled) (if (variant == "primary") palette.deep else ToolboxTheme.shadowBase) else Color.Transparent
 
     val height = when (size) {
-        "sm" -> 32.dp
+        "sm" -> 40.dp
         "lg" -> 52.dp
-        else -> 44.dp
+        else -> 48.dp
     }
 
     val paddingValues = when (size) {
@@ -102,7 +108,7 @@ fun ChunkyButton(
     }
 
     val fontSize = when (size) {
-        "sm" -> 11.sp
+        "sm" -> 12.sp
         "lg" -> 15.sp
         else -> 13.sp
     }
@@ -110,16 +116,17 @@ fun ChunkyButton(
     val bg = if (enabled) {
         when (variant) {
             "primary" -> palette.primary
-            "ghost" -> Color.Transparent
+            "ghost", "danger" -> Color.Transparent
             else -> ToolboxTheme.surface
         }
     } else {
-        if (variant == "ghost") Color.Transparent else ToolboxTheme.bgSubtle
+        if (flat) Color.Transparent else ToolboxTheme.bgSubtle
     }
 
     val textColor = if (enabled) {
         when (variant) {
             "primary" -> ToolboxTheme.onPrimary
+            "danger" -> ToolboxTheme.dangerText
             else -> ToolboxTheme.ink
         }
     } else {
@@ -130,11 +137,11 @@ fun ChunkyButton(
     val border = if (enabled) {
         when (variant) {
             "outline" -> Modifier.border(ToolboxTheme.stroke(2.dp), borderColor, ToolboxTheme.corner(12.dp))
-            "ghost" -> Modifier
+            "ghost", "danger" -> Modifier
             else -> Modifier.border(ToolboxTheme.stroke(1.5.dp), if (variant == "primary") palette.primary else borderColor, ToolboxTheme.corner(12.dp))
         }
     } else {
-        if (variant == "ghost") Modifier else Modifier.border(ToolboxTheme.stroke(1.5.dp), ToolboxTheme.line, ToolboxTheme.corner(12.dp))
+        if (flat) Modifier else Modifier.border(ToolboxTheme.stroke(1.5.dp), ToolboxTheme.line, ToolboxTheme.corner(12.dp))
     }
 
     val raised = LocalSkin.current.shadows
@@ -148,54 +155,56 @@ fun ChunkyButton(
             // Size to content: the inner shadow/body boxes use fillMaxSize, which
             // would otherwise greedily fill the incoming max width and starve siblings
             .then(if (fullWidth) Modifier.fillMaxWidth() else Modifier.width(IntrinsicSize.Max))
-            .height(height)
-            .clip(ToolboxTheme.corner(12.dp))
+            .heightIn(min = 48.dp)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
                 enabled = enabled,
                 onClick = onClick
-            )
+            ),
+        contentAlignment = Alignment.Center
     ) {
-        // Shadow (drawn underneath offset button)
-        if (raised && variant != "ghost" && enabled && shadowOffset > 0.dp) {
+        Box(modifier = Modifier.fillMaxWidth().height(height)) {
+            // Shadow (drawn underneath offset button)
+            if (raised && !flat && enabled && shadowOffset > 0.dp) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(start = 4.dp, top = 4.dp)
+                        .background(sc, ToolboxTheme.corner(12.dp))
+                )
+            }
+
+            // Button body
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(start = 4.dp, top = 4.dp)
-                    .background(sc, ToolboxTheme.corner(12.dp))
-            )
-        }
-
-        // Button body
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(end = if (actualPressed || !raised) 0.dp else 4.dp, bottom = if (actualPressed || !raised) 0.dp else 4.dp)
-                .offset(x = offset, y = offset)
-                .clip(ToolboxTheme.corner(12.dp))
-                .background(bg)
-                .then(border)
-                .padding(paddingValues),
-            contentAlignment = Alignment.Center
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-                modifier = Modifier.wrapContentSize()
+                    .padding(end = if (actualPressed || !raised) 0.dp else 4.dp, bottom = if (actualPressed || !raised) 0.dp else 4.dp)
+                    .offset(x = offset, y = offset)
+                    .clip(ToolboxTheme.corner(12.dp))
+                    .background(bg)
+                    .then(border)
+                    .padding(paddingValues),
+                contentAlignment = Alignment.Center
             ) {
-                if (icon != null) {
-                    icon()
-                    Spacer(modifier = Modifier.width(6.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                    modifier = Modifier.wrapContentSize()
+                ) {
+                    if (icon != null) {
+                        icon()
+                        Spacer(modifier = Modifier.width(6.dp))
+                    }
+                    Text(
+                        text = ToolboxTheme.label(text),
+                        color = textColor,
+                        fontFamily = ToolboxTheme.mono,
+                        fontSize = fontSize,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = ToolboxTheme.tracking(1.2.sp)
+                    )
                 }
-                Text(
-                    text = ToolboxTheme.label(text),
-                    color = textColor,
-                    fontFamily = ToolboxTheme.mono,
-                    fontSize = fontSize,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = ToolboxTheme.tracking(1.2.sp)
-                )
             }
         }
     }
@@ -229,10 +238,15 @@ fun Toggle(
 
     Box(
         modifier = modifier
+            .size(48.dp)
+            .toggleable(value = value, role = Role.Switch, onValueChange = onChange),
+        contentAlignment = Alignment.CenterEnd
+    ) {
+    Box(
+        modifier = Modifier
             .size(W, H)
             .clip(RoundedCornerShape(H))
             .background(if (value) palette.primary else ToolboxTheme.control)
-            .clickable { onChange(!value) }
             .padding(2.dp)
     ) {
         Box(
@@ -243,6 +257,53 @@ fun Toggle(
                 .background(if (value) ToolboxTheme.onPrimary else Color.White)
         )
     }
+    }
+}
+
+@Composable
+fun CheckBox(checked: Boolean, label: String, onToggle: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .toggleable(value = checked, role = Role.Checkbox, onValueChange = { onToggle() })
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(22.dp)
+                .clip(ToolboxTheme.corner(6.dp))
+                .border(
+                    ToolboxTheme.stroke(1.5.dp),
+                    if (checked) ToolboxTheme.activePalette.primary else ToolboxTheme.outline,
+                    ToolboxTheme.corner(6.dp)
+                )
+                .background(if (checked) ToolboxTheme.activePalette.primary else Color.Transparent),
+            contentAlignment = Alignment.Center
+        ) {
+            if (checked) Text("✓", color = ToolboxTheme.onPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+fun BackButton(onBack: () -> Unit) {
+    ChunkyButton(onClick = onBack, text = "← Back", variant = "ghost", size = "sm")
+}
+
+/** The add button that floats above the tab bar. */
+@Composable
+fun BoxScope.AddButton(text: String, onClick: () -> Unit) {
+    ChunkyButton(
+        onClick = onClick,
+        text = text,
+        size = "sm",
+        icon = { Text("+", color = ToolboxTheme.onPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp) },
+        modifier = Modifier
+            .align(Alignment.BottomEnd)
+            .padding(bottom = 108.dp, end = 12.dp)
+            .widthIn(min = 80.dp)
+    )
 }
 
 @Composable
@@ -266,7 +327,7 @@ fun Tag(
         Text(
             text = ToolboxTheme.label(text),
             fontFamily = ToolboxTheme.mono,
-            fontSize = 10.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = ToolboxTheme.tracking(0.8.sp),
             color = color
@@ -282,20 +343,25 @@ fun FilterChip(
     modifier: Modifier = Modifier,
     count: Int? = null
 ) {
+    Box(
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .selectable(selected = active, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
-        modifier = modifier
+        modifier = Modifier
             .clip(ToolboxTheme.corner(999.dp))
             .background(if (active) ToolboxTheme.ink else ToolboxTheme.surface)
             .border(ToolboxTheme.stroke(1.5.dp), if (active) ToolboxTheme.ink else ToolboxTheme.outline, ToolboxTheme.corner(999.dp))
-            .clickable { onClick() }
-            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
         Text(
             text = ToolboxTheme.label(text),
             fontFamily = ToolboxTheme.mono,
-            fontSize = 11.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = ToolboxTheme.tracking(1.sp),
             color = if (active) ToolboxTheme.bg else ToolboxTheme.ink
@@ -310,11 +376,12 @@ fun FilterChip(
             ) {
                 Text(
                     text = count.toString(),
-                    fontSize = 10.sp,
+                    fontSize = 12.sp,
                     color = if (active) ToolboxTheme.bg else ToolboxTheme.inkMute
                 )
             }
         }
+    }
     }
 }
 
@@ -331,7 +398,7 @@ fun Field(
         if (hint != null) {
             Text(
                 text = hint,
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 color = ToolboxTheme.inkMute,
                 modifier = Modifier.padding(top = 4.dp)
             )
@@ -406,6 +473,15 @@ fun TextInput(
 }
 
 @Composable
+fun DateField(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    PickerBox(icon = "📅", text = value, placeholder = "No date", modifier = modifier) {
+        val (year, month, day) = value.ifEmpty { DateUtils.getTodayPlusDays(0) }.split("-").map { it.toInt() }
+        DatePickerDialog(context, { _, y, m, d -> onChange("%04d-%02d-%02d".format(y, m + 1, d)) }, year, month - 1, day).show()
+    }
+}
+
+@Composable
 fun TimeField(
     value: String,
     onChange: (String) -> Unit,
@@ -469,7 +545,7 @@ fun ConfirmDialog(title: String, text: String?, confirm: String, dismiss: String
         title = { Text(title, fontFamily = ToolboxTheme.serif) },
         text = text?.let { { Text(it) } },
         confirmButton = {
-            TextButton(onClick = onConfirm) { Text(confirm, color = ToolboxTheme.danger, fontWeight = FontWeight.Bold) }
+            TextButton(onClick = onConfirm) { Text(confirm, color = ToolboxTheme.dangerText, fontWeight = FontWeight.Bold) }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(dismiss, color = ToolboxTheme.ink) }
@@ -537,7 +613,7 @@ fun Sheet(
         onDismissRequest = requestClose,
         properties = PopupProperties(focusable = true)
     ) {
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(ToolboxTheme.scrim.copy(alpha = scrimAlpha))
@@ -549,7 +625,7 @@ fun Sheet(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .fillMaxHeight(0.85f)
+                .heightIn(max = maxHeight * 0.85f)
                 .onSizeChanged { sheetHeightPx = it.height }
                 // Until measured, push the sheet far offscreen so it never flashes
                 .offset {
@@ -585,7 +661,7 @@ fun Sheet(
                 }
                 .padding(horizontal = 20.dp, vertical = 12.dp)
         ) {
-            Column(modifier = Modifier.fillMaxSize()) {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 // Drag handle
                 Box(
                     modifier = Modifier
@@ -605,7 +681,7 @@ fun Sheet(
                         modifier = Modifier.padding(bottom = 14.dp)
                     )
                 }
-                Box(modifier = Modifier.fillMaxSize().weight(1f)) {
+                Box(modifier = Modifier.fillMaxWidth().weight(1f, fill = false)) {
                     CompositionLocalProvider(LocalSheetGuard provides guard, content = content)
                 }
             }

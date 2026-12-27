@@ -5,6 +5,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -21,13 +23,16 @@ val MEAL_SLOTS = listOf("breakfast" to "Breakfast", "lunch" to "Lunch", "dinner"
 @Composable
 fun MealPlannerScreen(
     state: ToolboxState,
-    onBack: () -> Unit,
     onSetMealSlot: (date: String, slot: String, recipeId: String) -> Unit,
     onClearMealSlot: (date: String, slot: String) -> Unit,
-    onSendWeekToShopping: () -> Unit
+    onSendWeekToShopping: () -> Unit,
+    onSendRecipeToShopping: (String) -> Unit
 ) {
-    // A pending (date, slot) the user tapped to assign a recipe to.
+    // The (date, slot) that was tapped, and its recipe. Without one, the sheet picks a recipe.
+    // Both stay set while the sheet slides away, so it does not change on the way out.
     var picking by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var viewing by remember { mutableStateOf<Recipe?>(null) }
+    var sheetOpen by remember { mutableStateOf(false) }
 
     val days = remember { (0 until 7).map { DateUtils.getTodayPlusDays(it) } }
     val plannedCount = state.mealPlan.count { it.date in days.toSet() }
@@ -41,7 +46,7 @@ fun MealPlannerScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding(),
-            contentPadding = PaddingValues(top = 10.dp, bottom = 130.dp),
+            contentPadding = PaddingValues(top = 10.dp, bottom = 120.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             // Header
@@ -53,13 +58,6 @@ fun MealPlannerScreen(
                         verticalAlignment = Alignment.Bottom
                     ) {
                         Column {
-                            ChunkyButton(
-                                onClick = onBack,
-                                text = "← Back",
-                                variant = "ghost",
-                                size = "sm"
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
                             Kicker(text = "Next 7 days", color = ToolboxTheme.activePalette.primary)
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
@@ -112,7 +110,11 @@ fun MealPlannerScreen(
                         DayCard(
                             label = label,
                             slotEntry = { slot -> entryFor(date, slot)?.let { recipeName(it.recipeId) } },
-                            onPick = { slot -> picking = date to slot }
+                            onPick = { slot ->
+                                picking = date to slot
+                                viewing = state.recipes.firstOrNull { it.id == entryFor(date, slot)?.recipeId }
+                                sheetOpen = true
+                            }
                         )
                     }
                 }
@@ -122,28 +124,39 @@ fun MealPlannerScreen(
         // Recipe picker for the tapped (date, slot)
         val pick = picking
         Sheet(
-            open = pick != null,
-            onClose = { picking = null },
-            title = pick?.let { (_, slot) -> "Plan ${MEAL_SLOTS.firstOrNull { it.first == slot }?.second ?: slot}" }
+            open = sheetOpen,
+            onClose = { sheetOpen = false },
+            title = viewing?.name ?: pick?.let { (_, slot) -> "Plan ${MEAL_SLOTS.firstOrNull { it.first == slot }?.second ?: slot}" }
         ) {
-            if (pick != null) {
-                val (date, slot) = pick
-                val current = entryFor(date, slot)
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    if (current != null) {
+            val recipe = viewing
+            if (pick != null && recipe != null) {
+                RecipeDetail(recipe) {
+                    Column {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                            ChunkyButton(
+                                onClick = {
+                                    onSendRecipeToShopping(recipe.id)
+                                    sheetOpen = false
+                                },
+                                text = "Add to list",
+                                modifier = Modifier.weight(1f)
+                            )
+                            ChunkyButton(onClick = { viewing = null }, text = "Change", variant = "outline", modifier = Modifier.weight(1f))
+                        }
                         ChunkyButton(
                             onClick = {
-                                onClearMealSlot(date, slot)
-                                picking = null
+                                onClearMealSlot(pick.first, pick.second)
+                                sheetOpen = false
                             },
-                            text = "Clear this slot",
-                            variant = "ghost",
-                            fullWidth = true,
-                            size = "sm",
-                            shadowColor = ToolboxTheme.danger
+                            text = "Clear",
+                            variant = "danger"
                         )
-                        Spacer(modifier = Modifier.height(10.dp))
                     }
+                }
+            } else if (pick != null) {
+                val (date, slot) = pick
+                val current = entryFor(date, slot)
+                Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                     state.recipes.sortedBy { it.name.lowercase() }.forEach { recipe ->
                         val selected = current?.recipeId == recipe.id
                         Row(
@@ -159,7 +172,7 @@ fun MealPlannerScreen(
                                 )
                                 .clickable {
                                     onSetMealSlot(date, slot, recipe.id)
-                                    picking = null
+                                    sheetOpen = false
                                 }
                                 .padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -174,7 +187,7 @@ fun MealPlannerScreen(
                             Text(
                                 text = "${recipe.ingredients.size} ingr.",
                                 fontFamily = ToolboxTheme.mono,
-                                fontSize = 10.sp,
+                                fontSize = 12.sp,
                                 color = ToolboxTheme.inkMute
                             )
                         }
@@ -209,13 +222,13 @@ private fun DayCard(
                         .fillMaxWidth()
                         .clip(ToolboxTheme.corner(8.dp))
                         .clickable { onPick(slotId) }
-                        .padding(vertical = 9.dp),
+                        .heightIn(min = 48.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = slotLabel,
                         fontFamily = ToolboxTheme.mono,
-                        fontSize = 10.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = ToolboxTheme.tracking(0.5.sp),
                         color = ToolboxTheme.inkMute,

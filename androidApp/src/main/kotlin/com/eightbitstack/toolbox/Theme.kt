@@ -100,7 +100,7 @@ class Skin(
     val capitals: Boolean, // spaced-out capital labels
     val shadows: Boolean, // raised buttons
     val cards: Boolean, // false: plain rows with a line under each
-    val customizable: Boolean = false // accent, pattern and flourishes apply
+    val customizable: Boolean = false // the accent and pattern settings apply
 ) {
     fun colors(isDark: Boolean) = if (isDark) dark else light
     fun radius(r: Dp) = minOf(r, maxRadius)
@@ -218,6 +218,9 @@ val Skins = mapOf("paper" to PaperSkin, "classic" to ClassicSkin)
 
 fun skinFor(id: String) = Skins[id] ?: PaperSkin
 
+/** Red that stays readable as text on every skin. */
+fun dangerText(isDark: Boolean) = if (isDark) Color(0xFFF87171) else Color(0xFFDC2626)
+
 object ToolboxTheme {
     private val colors: SkinColors
         @Composable
@@ -233,6 +236,7 @@ object ToolboxTheme {
     val outline: Color @Composable get() = colors.outline
 
     val danger = Color(0xFFEF4444)
+    val dangerText: Color @Composable get() = dangerText(LocalDarkMode.current)
     val warn = Color(0xFFF59E0B)
     val ok = Color(0xFF22C55E)
     val pink = Color(0xFFFF00FF)
@@ -304,5 +308,4 @@ fun Modifier.cardFrame(borderColor: Color = ToolboxTheme.line): Modifier {
 
 val LocalSkin = staticCompositionLocalOf { PaperSkin }
 val LocalBrandPalette = staticCompositionLocalOf { IndigoPalette }
-val LocalShowFlourishes = staticCompositionLocalOf { true }
 val LocalDarkMode = staticCompositionLocalOf { false }

@@ -2,7 +2,6 @@ package com.eightbitstack.toolbox
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -15,7 +14,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -31,8 +29,6 @@ fun MeScreen(
     onSkinChange: (String) -> Unit,
     accent: String,
     onAccentChange: (String) -> Unit,
-    showFlourishes: Boolean,
-    onShowFlourishesChange: (Boolean) -> Unit,
     backgroundPattern: String,
     onBackgroundPatternChange: (String) -> Unit,
     darkMode: Boolean,
@@ -78,25 +74,7 @@ fun MeScreen(
     ) {
         item {
             Column(modifier = Modifier.padding(vertical = 6.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .clip(ToolboxTheme.corner(999.dp))
-                        .clickable { onBack() }
-                        .padding(vertical = 4.dp, horizontal = 2.dp)
-                ) {
-                    Text("‹", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = ToolboxTheme.inkMute)
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "Back",
-                        fontFamily = ToolboxTheme.mono,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = ToolboxTheme.tracking(0.8.sp),
-                        color = ToolboxTheme.inkMute
-                    )
-                }
-                Spacer(modifier = Modifier.height(6.dp))
+                BackButton(onBack)
                 Kicker(text = "Settings · Profile", color = ToolboxTheme.activePalette.primary)
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
@@ -197,16 +175,6 @@ fun MeScreen(
                                     }
                                 }
                             }
-
-                            // 8-bit flourishes toggle
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text("8-bit flourishes", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = ToolboxTheme.ink)
-                                Toggle(value = showFlourishes, onChange = onShowFlourishesChange, size = "sm")
-                            }
                         }
                     }
                 }
@@ -251,6 +219,15 @@ fun MeScreen(
                             options = listOf("delete" to "Delete", "check" to "Check", "edit" to "Edit", "none" to "None"),
                             onLeftChange = { onSwipeChange(swipe.copy(shoppingLeft = it)) },
                             onRightChange = { onSwipeChange(swipe.copy(shoppingRight = it)) }
+                        )
+                        HorizontalRule()
+                        SwipeScreenConfig(
+                            title = "Fridge",
+                            leftValue = swipe.fridgeLeft,
+                            rightValue = swipe.fridgeRight,
+                            options = listOf("consume" to "Used", "restock" to "Buy again", "edit" to "Edit", "none" to "None"),
+                            onLeftChange = { onSwipeChange(swipe.copy(fridgeLeft = it)) },
+                            onRightChange = { onSwipeChange(swipe.copy(fridgeRight = it)) }
                         )
                         HorizontalRule()
                         SwipeScreenConfig(
@@ -306,7 +283,7 @@ private fun SwipeScreenConfig(
             Text(
                 text = "←  Left",
                 fontFamily = ToolboxTheme.mono,
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 color = ToolboxTheme.inkMute,
                 modifier = Modifier.width(56.dp)
             )
@@ -324,7 +301,7 @@ private fun SwipeScreenConfig(
             Text(
                 text = "→  Right",
                 fontFamily = ToolboxTheme.mono,
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 color = ToolboxTheme.inkMute,
                 modifier = Modifier.width(56.dp)
             )

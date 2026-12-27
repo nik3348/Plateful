@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -24,6 +26,7 @@ import androidx.core.app.NotificationManagerCompat
 @Composable
 fun RemindersScreen(
     state: ToolboxState,
+    onBack: () -> Unit,
     onSetQuiet: (Boolean) -> Unit,
     onSetOn: (String, Boolean) -> Unit,
     onSetMode: (String, String) -> Unit,
@@ -62,12 +65,13 @@ fun RemindersScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding(),
-            contentPadding = PaddingValues(top = 10.dp, bottom = 130.dp),
+            contentPadding = PaddingValues(top = 10.dp, bottom = 170.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Title Header
             item {
                 Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+                    BackButton(onBack)
                     Kicker(text = "Silent · No ring", color = ToolboxTheme.activePalette.primary)
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
@@ -117,7 +121,7 @@ fun RemindersScreen(
                                     Text(
                                         text = "Reminders held silently until morning",
                                         fontFamily = ToolboxTheme.sans,
-                                        fontSize = 11.sp,
+                                        fontSize = 12.sp,
                                         color = ToolboxTheme.inkSoft
                                     )
                                 }
@@ -156,7 +160,7 @@ fun RemindersScreen(
                                 Text(
                                     text = "Reminders won't alert you until you turn them on.",
                                     fontFamily = ToolboxTheme.sans,
-                                    fontSize = 11.sp,
+                                    fontSize = 12.sp,
                                     color = ToolboxTheme.inkSoft
                                 )
                             }
@@ -242,23 +246,13 @@ fun RemindersScreen(
             }
         }
 
-        // Floating Action Button
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(bottom = 108.dp, end = 12.dp)
-        ) {
-            ChunkyButton(
-                onClick = {
-                    editFor = null
-                    sheetOpen = true
-                },
-                text = "Nudge",
-                size = "sm",
-                icon = { Text("+", color = ToolboxTheme.onPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp) },
-                modifier = Modifier.width(80.dp)
-            )
-        }
+        AddButton(
+            text = "Nudge",
+            onClick = {
+                editFor = null
+                sheetOpen = true
+            }
+        )
 
         // Add/Edit Bottom Sheet Modal
         Sheet(
@@ -338,13 +332,13 @@ fun ReminderCard(
                 ) {
                     Tag(
                         text = scheduleStr,
-                        icon = { Text("🕒", fontSize = 10.sp) }
+                        icon = { Text("🕒", fontSize = 12.sp) }
                     )
                     Tag(
                         text = r.mode,
                         bg = ToolboxTheme.activePaletteTint,
                         color = ToolboxTheme.activePalette.primary,
-                        icon = { Text("🔕", fontSize = 10.sp) }
+                        icon = { Text("🔕", fontSize = 12.sp) }
                     )
                 }
             }
@@ -408,7 +402,7 @@ fun ReminderCard(
                                         )
                                         Text(
                                             text = modeInfo.second,
-                                            fontSize = 10.sp,
+                                            fontSize = 12.sp,
                                             color = ToolboxTheme.inkMute
                                         )
                                     }
@@ -427,9 +421,8 @@ fun ReminderCard(
                     ChunkyButton(
                         onClick = onDelete,
                         text = "Delete",
-                        variant = "ghost",
+                        variant = "danger",
                         size = "sm",
-                        shadowColor = ToolboxTheme.danger,
                         modifier = Modifier.wrapContentWidth()
                     )
                     ChunkyButton(
@@ -461,7 +454,7 @@ fun ReminderForm(
     val changed = listOf(title, time, mode, repeat) != start // read here, not in SideEffect, so edits are tracked
     SideEffect { sheet.changed = changed }
 
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
         Field(label = "What") {
             TextInput(value = title, onChange = { title = it }, placeholder = "Water plants", autoFocus = true)
         }

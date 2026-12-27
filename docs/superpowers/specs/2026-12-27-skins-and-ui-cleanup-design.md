@@ -1,6 +1,6 @@
 # Skins and UI cleanup
 
-Status: approved. Stages 1 and 2 are built and checked; stages 3 and 4 are not built yet.
+Status: approved. Stages 1 to 3 are built and checked; stage 4 is not built yet.
 
 ## Why
 
@@ -87,15 +87,25 @@ Each stage ends with all tests passing and a build on the phone to try.
    Compare before and after screenshots: Classic must look the same.
 3. Add Paper, make it the default, add the picker to Settings.
 
-### Stage 3: Planner, Home and panels
+### Stage 3: The recipe book on top
 
-Built on the new skin values, so nothing is styled twice.
+Everything flows one way: **recipe book, meal plan, shopping list, fridge**.
 
-1. Tapping a planned meal opens the recipe, with Change and Clear there.
-2. A "Plan" button at the top of Recipes.
-3. Home loses the duplicate tool tiles and the "Online" light.
-4. Short panels are short and reach the bottom of the screen.
-5. Touch areas at least 48 dp, text at least 12 sp, Delete in red.
+1. Home is the recipe book: title, recipes (five, then "Show all"), Add.
+2. Under it, smaller live widgets in the same order: Meal plan, Shopping list,
+   Fridge. Then today's reminders, which can still be ticked off there.
+3. Bottom bar in the same order: Recipes, Plan, List, Fridge. Reminders open from
+   their widget and from notifications.
+4. Links downwards: a recipe has "Add to list" and "Plan"; a planned meal opens its
+   recipe, with Change and Clear; ticked shopping items have "To fridge".
+5. The fridge is a plain list of what you have. A date is optional, nothing alerts,
+   and recipes never look at it. "Buy again" puts an item back on the list.
+6. Gone: the greeting, tool tiles, "Online" light and the flourishes switch, which
+   only changed the old Home header.
+7. Panels are as tall as their content. Touch areas are at least 48 dp, text at least
+   12 sp, Delete is red.
+
+The iPhone app keeps its own Home.
 
 ### Stage 4: Cookbook and Jars
 

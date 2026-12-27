@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -12,8 +14,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.input.ImeAction
@@ -26,7 +26,8 @@ fun ShoppingListScreen(
     onSaveItem: (id: String?, name: String, qty: String) -> Unit,
     onToggleItem: (String) -> Unit,
     onDeleteItem: (String) -> Unit,
-    onClearChecked: () -> Unit
+    onClearChecked: () -> Unit,
+    onCheckedToFridge: () -> Unit
 ) {
     var expandedId by remember { mutableStateOf<String?>(null) }
     var editSheetOpen by remember { mutableStateOf(false) }
@@ -41,7 +42,7 @@ fun ShoppingListScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding(),
-            contentPadding = PaddingValues(top = 10.dp, bottom = 140.dp),
+            contentPadding = PaddingValues(top = 10.dp, bottom = 170.dp),
             verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
             // Header
@@ -69,13 +70,10 @@ fun ShoppingListScreen(
                             )
                         }
                         if (checkedItems.isNotEmpty()) {
-                            ChunkyButton(
-                                onClick = onClearChecked,
-                                text = "Clear done",
-                                variant = "ghost",
-                                size = "sm",
-                                modifier = Modifier.padding(bottom = 2.dp)
-                            )
+                            Row {
+                                ChunkyButton(onClick = onClearChecked, text = "Clear", variant = "ghost", size = "sm")
+                                ChunkyButton(onClick = onCheckedToFridge, text = "To fridge", variant = "outline", size = "sm")
+                            }
                         }
                     }
                 }
@@ -144,23 +142,13 @@ fun ShoppingListScreen(
             }
         }
 
-        // Floating Action Button
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(bottom = 108.dp, end = 12.dp)
-        ) {
-            ChunkyButton(
-                onClick = {
-                    editFor = null
-                    editSheetOpen = true
-                },
-                text = "Add",
-                size = "sm",
-                icon = { Text("+", color = ToolboxTheme.onPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp) },
-                modifier = Modifier.width(80.dp)
-            )
-        }
+        AddButton(
+            text = "Add",
+            onClick = {
+                editFor = null
+                editSheetOpen = true
+            }
+        )
 
         // Edit Sheet
         Sheet(
@@ -213,30 +201,10 @@ fun ShoppingItemRow(
                 .fillMaxWidth()
                 .background(if (item.checked) ToolboxTheme.bgSubtle else ToolboxTheme.surface)
                 .clickable { onExpand() }
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(start = 2.dp, end = 14.dp, top = 2.dp, bottom = 2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Checkbox
-            Box(
-                modifier = Modifier
-                    .size(22.dp)
-                    .clip(ToolboxTheme.corner(6.dp))
-                    .border(
-                        ToolboxTheme.stroke(1.5.dp),
-                        if (item.checked) ToolboxTheme.activePalette.primary else ToolboxTheme.outline,
-                        ToolboxTheme.corner(6.dp)
-                    )
-                    .background(if (item.checked) ToolboxTheme.activePalette.primary else Color.Transparent)
-                    .clickable { onToggle() }
-                    .padding(2.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                if (item.checked) {
-                    Text("✓", color = ToolboxTheme.onPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-
-            Spacer(modifier = Modifier.width(12.dp))
+            CheckBox(checked = item.checked, label = item.name, onToggle = onToggle)
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -251,7 +219,7 @@ fun ShoppingItemRow(
                     Text(
                         text = item.qty,
                         fontFamily = ToolboxTheme.mono,
-                        fontSize = 10.sp,
+                        fontSize = 12.sp,
                         color = ToolboxTheme.inkMute,
                         modifier = Modifier.padding(top = 1.dp),
                         letterSpacing = ToolboxTheme.tracking(0.5.sp)
@@ -289,9 +257,8 @@ fun ShoppingItemRow(
                 ChunkyButton(
                     onClick = onDelete,
                     text = "Delete",
-                    variant = "ghost",
-                    size = "sm",
-                    shadowColor = ToolboxTheme.danger
+                    variant = "danger",
+                    size = "sm"
                 )
             }
         }
@@ -316,7 +283,7 @@ fun ShoppingItemForm(
     val changed = name != (initial?.name ?: "") || qty != (initial?.qty ?: "") // read here, not in SideEffect, so edits are tracked
     SideEffect { sheet.changed = changed }
 
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
         Field(label = "Item") {
             TextInput(
                 value = name,

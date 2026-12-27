@@ -17,6 +17,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.text.KeyboardActions
@@ -24,14 +27,20 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+// Few enough that the widgets below stay within reach
+private const val HOME_RECIPES = 5
+
 @Composable
 fun RecipesScreen(
     state: ToolboxState,
     onSaveRecipe: (id: String?, name: String, ingredients: List<RecipeIngredient>, steps: List<String>) -> Unit,
     onDeleteRecipe: (String) -> Unit,
     onSendToShoppingList: (String) -> Unit,
-    onAddToMealPlan: (id: String, date: String, slot: String) -> Unit
+    onAddToMealPlan: (id: String, date: String, slot: String) -> Unit,
+    onOpenSettings: () -> Unit,
+    widgets: @Composable () -> Unit
 ) {
+    var showAll by remember { mutableStateOf(false) }
     var editSheetOpen by remember { mutableStateOf(false) }
     var detailSheetOpen by remember { mutableStateOf(false) }
     var editFor by remember { mutableStateOf<Recipe?>(null) }
@@ -44,25 +53,36 @@ fun RecipesScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding(),
-            contentPadding = PaddingValues(top = 10.dp, bottom = 130.dp),
+            contentPadding = PaddingValues(top = 10.dp, bottom = 170.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             // Header
             item {
-                Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
-                    Kicker(
-                        text = "${recipes.size} saved",
-                        color = ToolboxTheme.activePalette.primary
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Recipes",
-                        fontFamily = ToolboxTheme.serif,
-                        fontSize = 32.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = ToolboxTheme.ink,
-                        lineHeight = 34.sp
-                    )
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Kicker(text = "${recipes.size} saved", color = ToolboxTheme.activePalette.primary)
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Recipe book",
+                            fontFamily = ToolboxTheme.serif,
+                            fontSize = 32.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = ToolboxTheme.ink,
+                            lineHeight = 34.sp
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clickable(onClickLabel = "Open settings", role = Role.Button, onClick = onOpenSettings)
+                            .semantics { contentDescription = "Settings" },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("⚙", fontSize = 20.sp, color = ToolboxTheme.inkMute)
+                    }
                 }
             }
 
@@ -85,7 +105,7 @@ fun RecipesScreen(
                 }
             } else {
                 items(
-                    items = recipes,
+                    items = if (showAll) recipes else recipes.take(HOME_RECIPES),
                     key = { it.id }
                 ) { recipe ->
                     Box(modifier = Modifier.padding(horizontal = 8.dp)) {
@@ -99,25 +119,26 @@ fun RecipesScreen(
                     }
                 }
             }
+            if (recipes.size > HOME_RECIPES) {
+                item {
+                    ChunkyButton(
+                        onClick = { showAll = !showAll },
+                        text = if (showAll) "Show fewer" else "Show all ${recipes.size}",
+                        variant = "ghost",
+                        size = "sm"
+                    )
+                }
+            }
+            item { Box(modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp)) { widgets() } }
         }
 
-        // Floating Action Button
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(bottom = 108.dp, end = 12.dp)
-        ) {
-            ChunkyButton(
-                onClick = {
-                    editFor = null
-                    editSheetOpen = true
-                },
-                text = "Add",
-                size = "sm",
-                icon = { Text("+", color = ToolboxTheme.onPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp) },
-                modifier = Modifier.width(80.dp)
-            )
-        }
+        AddButton(
+            text = "Add",
+            onClick = {
+                editFor = null
+                editSheetOpen = true
+            }
+        )
 
         // Detail Sheet
         Sheet(
@@ -127,8 +148,8 @@ fun RecipesScreen(
         ) {
             val recipe = detailFor
             if (recipe != null) {
-                RecipeDetail(
-                    recipe = recipe,
+                RecipeDetail(recipe) {
+                RecipeActions(
                     onEdit = {
                         editFor = recipe
                         detailSheetOpen = false
@@ -148,6 +169,7 @@ fun RecipesScreen(
                         detailSheetOpen = false
                     }
                 )
+                }
             }
         }
 
@@ -208,19 +230,11 @@ fun RecipeCard(
 }
 
 @Composable
-fun RecipeDetail(
-    recipe: Recipe,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit,
-    onSendToShoppingList: () -> Unit,
-    onAddToMealPlan: (date: String, slot: String) -> Unit
-) {
-    var planning by remember { mutableStateOf(false) }
-
-    Column(modifier = Modifier.fillMaxSize()) {
+fun RecipeDetail(recipe: Recipe, actions: @Composable () -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
-                .weight(1f)
+                .weight(1f, fill = false)
                 .verticalScroll(rememberScrollState())
         ) {
             Kicker(text = "Ingredients", color = ToolboxTheme.inkMute)
@@ -257,7 +271,7 @@ fun RecipeDetail(
                         Text(
                             text = ing.qty,
                             fontFamily = ToolboxTheme.mono,
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             color = ToolboxTheme.inkMute,
                             letterSpacing = ToolboxTheme.tracking(0.5.sp)
                         )
@@ -294,6 +308,21 @@ fun RecipeDetail(
         }
 
         Spacer(modifier = Modifier.height(12.dp))
+        actions()
+        Spacer(modifier = Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun RecipeActions(
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    onSendToShoppingList: () -> Unit,
+    onAddToMealPlan: (date: String, slot: String) -> Unit
+) {
+    var planning by remember { mutableStateOf(false) }
+
+    Column {
         if (planning) {
             AddToPlanPanel(onAddToMealPlan = onAddToMealPlan, onCancel = { planning = false })
         } else {
@@ -304,10 +333,9 @@ fun RecipeDetail(
             Spacer(modifier = Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                 ChunkyButton(onClick = onEdit, text = "Edit", variant = "ghost")
-                ChunkyButton(onClick = onDelete, text = "Delete", variant = "ghost")
+                ChunkyButton(onClick = onDelete, text = "Delete", variant = "danger")
             }
         }
-        Spacer(modifier = Modifier.height(8.dp))
     }
 }
 
@@ -410,10 +438,10 @@ fun RecipeForm(
 
     val canSave = name.trim().isNotEmpty() && ingredients.any { it.name.trim().isNotEmpty() }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
-                .weight(1f)
+                .weight(1f, fill = false)
                 .verticalScroll(rememberScrollState())
         ) {
             Field(label = "Name") {
@@ -455,10 +483,8 @@ fun RecipeForm(
                             )
                             Box(
                                 modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(ToolboxTheme.corner(6.dp))
-                                    .background(ToolboxTheme.bgSubtle)
-                                    .clickable {
+                                    .size(48.dp)
+                                    .clickable(onClickLabel = "Remove") {
                                         if (ingredients.size > 1) {
                                             ingredients.removeAt(index)
                                         } else {
@@ -510,10 +536,8 @@ fun RecipeForm(
                             )
                             Box(
                                 modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(ToolboxTheme.corner(6.dp))
-                                    .background(ToolboxTheme.bgSubtle)
-                                    .clickable {
+                                    .size(48.dp)
+                                    .clickable(onClickLabel = "Remove") {
                                         if (steps.size > 1) steps.removeAt(index) else steps[0] = ""
                                     },
                                 contentAlignment = Alignment.Center

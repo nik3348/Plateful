@@ -80,7 +80,7 @@ fun App(
         onPauseOrDispose {}
     }
 
-    var activeTab by remember { mutableStateOf("home") }
+    var activeTab by remember { mutableStateOf("home") } // home is the recipe book
     BackHandler(enabled = activeTab != "home") { activeTab = "home" }
 
     // Deep link from a tapped reminder notification. Consuming it resets the request
@@ -96,7 +96,6 @@ fun App(
     val settings = appState.settings
     val accent = settings.accent
     val skin = skinFor(settings.skin)
-    val showFlourishes = settings.showFlourishes && skin.customizable
     val backgroundPattern = if (skin.customizable) settings.backgroundPattern else "plain"
     val darkMode = settings.darkMode
 
@@ -109,7 +108,6 @@ fun App(
     CompositionLocalProvider(
         LocalSkin provides skin,
         LocalBrandPalette provides activePalette,
-        LocalShowFlourishes provides showFlourishes,
         LocalDarkMode provides darkMode
     ) {
         Box(
@@ -150,15 +148,9 @@ fun App(
                 modifier = Modifier.fillMaxSize()
             ) {
                 when (activeTab) {
-                    "home" -> HomeScreen(
-                        state = appState,
-                        onNavigate = { activeTab = it },
-                        onToggleReminder = { repository.toggleDone(it) },
-                        onOpenSettings = { activeTab = "me" },
-                        showFlourishes = showFlourishes
-                    )
                     "reminders" -> RemindersScreen(
                         state = appState,
+                        onBack = { activeTab = "home" },
                         onSetQuiet = { repository.setQuiet(it) },
                         onSetOn = { id, on -> repository.setOn(id, on) },
                         onSetMode = { id, mode -> repository.setMode(id, mode) },
@@ -182,9 +174,22 @@ fun App(
                         },
                         onToggleItem = { repository.toggleShoppingItem(it) },
                         onDeleteItem = { undoable("Item deleted") { repository.deleteShoppingItem(it) } },
-                        onClearChecked = { undoable("Checked items cleared") { repository.clearCheckedShoppingItems() } }
+                        onClearChecked = { undoable("Checked items cleared") { repository.clearCheckedShoppingItems() } },
+                        onCheckedToFridge = { undoable("Moved to fridge") { repository.purchaseCheckedShoppingItems("fridge", "") } }
                     )
-                    "recipes" -> RecipesScreen(
+                    "fridge" -> FridgeScreen(
+                        state = appState,
+                        onUsed = { undoable("Removed from fridge") { repository.consumeFridge(it) } },
+                        onBuyAgain = { undoable("Moved to shopping list") { repository.restockFridgeItem(it) } },
+                        onSaveItem = { id, name, qty, date, location ->
+                            if (id != null) {
+                                repository.updateFridge(id, name, qty, date, location)
+                            } else {
+                                repository.addFridge(name, qty, date, location)
+                            }
+                        }
+                    )
+                    "home" -> RecipesScreen(
                         state = appState,
                         onSaveRecipe = { id, name, ingredients, steps ->
                             if (id != null) {
@@ -195,13 +200,21 @@ fun App(
                         },
                         onDeleteRecipe = { undoable("Recipe deleted") { repository.deleteRecipe(it) } },
                         onSendToShoppingList = { addToList { repository.sendRecipeToShoppingList(it) } },
-                        onAddToMealPlan = { id, date, slot -> repository.setMealSlot(date, slot, id) }
+                        onAddToMealPlan = { id, date, slot -> undoable("Added to plan") { repository.setMealSlot(date, slot, id) } },
+                        onOpenSettings = { activeTab = "me" },
+                        widgets = {
+                            HomeWidgets(
+                                state = appState,
+                                onNavigate = { activeTab = it },
+                                onToggleReminder = { repository.toggleDone(it) }
+                            )
+                        }
                     )
                     "mealplanner" -> MealPlannerScreen(
                         state = appState,
-                        onBack = { activeTab = "home" },
-                        onSetMealSlot = { date, slot, recipeId -> repository.setMealSlot(date, slot, recipeId) },
-                        onClearMealSlot = { date, slot -> repository.clearMealSlot(date, slot) },
+                        onSetMealSlot = { date, slot, recipeId -> undoable("Added to plan") { repository.setMealSlot(date, slot, recipeId) } },
+                        onClearMealSlot = { date, slot -> undoable("Meal cleared") { repository.clearMealSlot(date, slot) } },
+                        onSendRecipeToShopping = { addToList { repository.sendRecipeToShoppingList(it) } },
                         onSendWeekToShopping = { addToList { repository.sendPlannedMealsToShoppingList() } }
                     )
                     "me" -> MeScreen(
@@ -211,8 +224,6 @@ fun App(
                         onSkinChange = { repository.setSkin(it) },
                         accent = accent,
                         onAccentChange = { repository.setAccent(it) },
-                        showFlourishes = showFlourishes,
-                        onShowFlourishesChange = { repository.setShowFlourishes(it) },
                         backgroundPattern = backgroundPattern,
                         onBackgroundPatternChange = { repository.setBackgroundPattern(it) },
                         darkMode = darkMode,
@@ -271,10 +282,10 @@ fun App(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     val tabs = listOf(
-                        Triple("home", "Home", "🏠"),
-                        Triple("reminders", "Quiet", "🔕"),
-                        Triple("recipes", "Recipes", "🍳"),
-                        Triple("shopping", "List", "🛒")
+                        Triple("home", "Recipes", "🍳"),
+                        Triple("mealplanner", "Plan", "📅"),
+                        Triple("shopping", "List", "🛒"),
+                        Triple("fridge", "Fridge", "❄")
                     )
 
                     tabs.forEach { (tabId, label, emoji) ->
@@ -298,7 +309,7 @@ fun App(
                                 Text(
                                     text = ToolboxTheme.label(label),
                                     fontFamily = ToolboxTheme.mono,
-                                    fontSize = 9.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     letterSpacing = ToolboxTheme.tracking(0.8.sp),
                                     color = if (isActive) ToolboxTheme.onPrimary else ToolboxTheme.inkMute

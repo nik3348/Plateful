@@ -190,6 +190,20 @@ class ToolboxRepositoryTest {
     }
 
     @Test
+    fun testFridgeItemWithoutADateSurvivesReload() {
+        val storage = MockStorage()
+        val repo = ToolboxRepository(storage)
+        repo.addShoppingItem("Bagels", "6")
+        repo.toggleShoppingItem(repo.state.shoppingList.first { it.name == "Bagels" }.id)
+
+        repo.purchaseCheckedShoppingItems("fridge", "")
+
+        val bagels = ToolboxRepository(storage).state.fridge.first { it.name == "Bagels" }
+        assertEquals("", bagels.expiry)
+        assertEquals("6", bagels.qty)
+    }
+
+    @Test
     fun testSerializationRoundTripWithSpecialCharacters() {
         val storage = MockStorage()
         val repo = ToolboxRepository(storage)
