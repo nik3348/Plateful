@@ -29,6 +29,7 @@ dependencies {
 
     testImplementation(libs.kotlin.testJunit)
     testImplementation(libs.junit)
+    testImplementation(libs.org.json) // Android's own copy is only a stub in unit tests
 }
 
 android {
