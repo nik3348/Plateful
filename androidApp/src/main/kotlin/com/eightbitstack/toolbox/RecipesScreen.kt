@@ -8,13 +8,14 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
@@ -22,6 +23,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
@@ -239,48 +241,7 @@ fun RecipeDetail(recipe: Recipe, actions: @Composable () -> Unit) {
         ) {
             Kicker(text = "Ingredients", color = ToolboxTheme.inkMute)
             Spacer(modifier = Modifier.height(8.dp))
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(ToolboxTheme.corner(12.dp))
-                    .background(ToolboxTheme.bgSubtle)
-                    .padding(horizontal = 14.dp, vertical = 6.dp)
-            ) {
-                recipe.ingredients.forEachIndexed { index, ing ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = "•",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = ToolboxTheme.inkMute,
-                                modifier = Modifier.width(18.dp)
-                            )
-                            Text(
-                                text = ing.name,
-                                fontSize = 14.sp,
-                                color = ToolboxTheme.ink
-                            )
-                        }
-                        Text(
-                            text = ing.qty,
-                            fontFamily = ToolboxTheme.mono,
-                            fontSize = 12.sp,
-                            color = ToolboxTheme.inkMute,
-                            letterSpacing = ToolboxTheme.tracking(0.5.sp)
-                        )
-                    }
-                    if (index != recipe.ingredients.lastIndex) {
-                        HorizontalDivider(color = ToolboxTheme.line, thickness = 1.dp)
-                    }
-                }
-            }
+            if (LocalSkin.current.style == SkinStyle.JARS) JarShelves(recipe.ingredients) else IngredientLines(recipe.ingredients)
 
             if (recipe.steps.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(18.dp))
@@ -310,6 +271,102 @@ fun RecipeDetail(recipe: Recipe, actions: @Composable () -> Unit) {
         Spacer(modifier = Modifier.height(12.dp))
         actions()
         Spacer(modifier = Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun IngredientLines(ingredients: List<RecipeIngredient>) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(ToolboxTheme.corner(12.dp))
+            .background(ToolboxTheme.bgSubtle)
+            .padding(horizontal = 14.dp, vertical = 6.dp)
+    ) {
+        ingredients.forEachIndexed { index, ing ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "•",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = ToolboxTheme.inkMute,
+                        modifier = Modifier.width(18.dp)
+                    )
+                    Text(
+                        text = ing.name,
+                        fontSize = 14.sp,
+                        color = ToolboxTheme.ink
+                    )
+                }
+                Text(
+                    text = ing.qty,
+                    fontFamily = ToolboxTheme.mono,
+                    fontSize = 12.sp,
+                    color = ToolboxTheme.inkMute,
+                    letterSpacing = ToolboxTheme.tracking(0.5.sp)
+                )
+            }
+            if (index != ingredients.lastIndex) {
+                Rule()
+            }
+        }
+    }
+}
+
+/** Labelled jars, three to a shelf. Jars on a shelf grow together to fit the longest label. */
+@Composable
+private fun JarShelves(ingredients: List<RecipeIngredient>) {
+    val wood = if (LocalDarkMode.current) Color(0xFF7A5E3E) else Color(0xFF8A6A45)
+    val glass = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 12.dp, bottomEnd = 12.dp)
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        ingredients.chunked(3).forEach { shelf ->
+            Column {
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    shelf.forEach { ingredient ->
+                        Column(
+                            modifier = Modifier.weight(1f).fillMaxHeight().semantics(mergeDescendants = true) {},
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Box(modifier = Modifier.fillMaxWidth(0.8f).height(9.dp).background(wood, RoundedCornerShape(3.dp)))
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                                    .heightIn(min = 76.dp)
+                                    .background(ToolboxTheme.bg, glass)
+                                    .border(1.5.dp, ToolboxTheme.outline, glass)
+                                    .padding(horizontal = 6.dp, vertical = 10.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Text(
+                                    text = ingredient.name,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = ToolboxTheme.ink,
+                                    textAlign = TextAlign.Center
+                                )
+                                if (ingredient.qty.isNotEmpty()) {
+                                    Text(text = ingredient.qty, fontSize = 12.sp, color = ToolboxTheme.inkMute, textAlign = TextAlign.Center)
+                                }
+                            }
+                        }
+                    }
+                    repeat(3 - shelf.size) { Spacer(modifier = Modifier.weight(1f)) }
+                }
+                Box(modifier = Modifier.fillMaxWidth().height(6.dp).background(wood))
+            }
+        }
     }
 }
 

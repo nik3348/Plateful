@@ -101,8 +101,8 @@ data class AppSettings(
     val backgroundPattern: String = "grid",
     val expiryNotificationsOn: Boolean = true,
     val swipe: SwipeSettings = SwipeSettings(),
-    // "paper" or "classic"; the app falls back to paper for a name it does not know
-    val skin: String = "paper"
+    // One of the names in the app's list of skins; it falls back to "modern" for any other
+    val skin: String = "modern"
 )
 
 data class ToolboxState(

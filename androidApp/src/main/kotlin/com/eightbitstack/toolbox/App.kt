@@ -107,6 +107,7 @@ fun App(
 
     CompositionLocalProvider(
         LocalSkin provides skin,
+        LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = skin.bodyFont),
         LocalBrandPalette provides activePalette,
         LocalDarkMode provides darkMode
     ) {

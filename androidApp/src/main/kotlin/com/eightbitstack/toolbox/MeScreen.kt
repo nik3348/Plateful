@@ -135,8 +135,10 @@ fun MeScreen(
                         Column {
                             Text("Skin", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = ToolboxTheme.ink)
                             Spacer(modifier = Modifier.height(8.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.selectableGroup()) {
-                                Skins.forEach { (id, option) ->
+                            Column(modifier = Modifier.selectableGroup()) {
+                            Skins.toList().chunked(2).forEach { pair ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                pair.forEach { (id, option) ->
                                     SkinPreview(
                                         skin = option,
                                         palette = option.colors(darkMode).palette ?: BrandPalettes[accent] ?: IndigoPalette,
@@ -146,6 +148,9 @@ fun MeScreen(
                                         modifier = Modifier.weight(1f)
                                     )
                                 }
+                                if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
+                            }
+                            }
                             }
                         }
 
@@ -220,7 +225,7 @@ fun MeScreen(
                             onLeftChange = { onSwipeChange(swipe.copy(shoppingLeft = it)) },
                             onRightChange = { onSwipeChange(swipe.copy(shoppingRight = it)) }
                         )
-                        HorizontalRule()
+                        Rule()
                         SwipeScreenConfig(
                             title = "Fridge",
                             leftValue = swipe.fridgeLeft,
@@ -229,7 +234,7 @@ fun MeScreen(
                             onLeftChange = { onSwipeChange(swipe.copy(fridgeLeft = it)) },
                             onRightChange = { onSwipeChange(swipe.copy(fridgeRight = it)) }
                         )
-                        HorizontalRule()
+                        Rule()
                         SwipeScreenConfig(
                             title = "Reminders",
                             leftValue = swipe.remindersLeft,
@@ -256,11 +261,6 @@ fun MeScreen(
             )
         }
     }
-}
-
-@Composable
-private fun HorizontalRule() {
-    HorizontalDivider(color = ToolboxTheme.line, thickness = 1.dp)
 }
 
 @Composable

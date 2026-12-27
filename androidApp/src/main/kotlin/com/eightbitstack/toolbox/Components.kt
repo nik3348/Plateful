@@ -51,7 +51,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -70,6 +72,7 @@ fun Kicker(
         fontSize = 12.sp,
         fontWeight = FontWeight.SemiBold,
         letterSpacing = ToolboxTheme.tracking(1.5.sp),
+        fontStyle = if (LocalSkin.current.style == SkinStyle.BOOK) FontStyle.Italic else null,
         color = color,
         modifier = modifier
     )
@@ -136,12 +139,12 @@ fun ChunkyButton(
     val borderColor = if (LocalDarkMode.current) ToolboxTheme.control else ToolboxTheme.ink
     val border = if (enabled) {
         when (variant) {
-            "outline" -> Modifier.border(ToolboxTheme.stroke(2.dp), borderColor, ToolboxTheme.corner(12.dp))
+            "outline" -> Modifier.border(ToolboxTheme.stroke(2.dp), borderColor, ToolboxTheme.buttonCorner(12.dp))
             "ghost", "danger" -> Modifier
-            else -> Modifier.border(ToolboxTheme.stroke(1.5.dp), if (variant == "primary") palette.primary else borderColor, ToolboxTheme.corner(12.dp))
+            else -> Modifier.border(ToolboxTheme.stroke(1.5.dp), if (variant == "primary") palette.primary else borderColor, ToolboxTheme.buttonCorner(12.dp))
         }
     } else {
-        if (flat) Modifier else Modifier.border(ToolboxTheme.stroke(1.5.dp), ToolboxTheme.line, ToolboxTheme.corner(12.dp))
+        if (flat) Modifier else Modifier.border(ToolboxTheme.stroke(1.5.dp), ToolboxTheme.line, ToolboxTheme.buttonCorner(12.dp))
     }
 
     val raised = LocalSkin.current.shadows
@@ -171,7 +174,7 @@ fun ChunkyButton(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(start = 4.dp, top = 4.dp)
-                        .background(sc, ToolboxTheme.corner(12.dp))
+                        .background(sc, ToolboxTheme.buttonCorner(12.dp))
                 )
             }
 
@@ -181,7 +184,7 @@ fun ChunkyButton(
                     .fillMaxSize()
                     .padding(end = if (actualPressed || !raised) 0.dp else 4.dp, bottom = if (actualPressed || !raised) 0.dp else 4.dp)
                     .offset(x = offset, y = offset)
-                    .clip(ToolboxTheme.corner(12.dp))
+                    .clip(ToolboxTheme.buttonCorner(12.dp))
                     .background(bg)
                     .then(border)
                     .padding(paddingValues),
@@ -672,13 +675,17 @@ fun Sheet(
                 )
                 Spacer(modifier = Modifier.height(14.dp))
                 if (title != null) {
+                    val framed = LocalSkin.current.style == SkinStyle.BOOK
                     Text(
                         text = title,
                         fontFamily = ToolboxTheme.serif,
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
                         color = ToolboxTheme.ink,
-                        modifier = Modifier.padding(bottom = 14.dp)
+                        textAlign = if (framed) TextAlign.Center else null,
+                        modifier = Modifier
+                            .padding(bottom = 14.dp)
+                            .then(if (framed) Modifier.fillMaxWidth().border(1.dp, ToolboxTheme.line).padding(12.dp) else Modifier)
                     )
                 }
                 Box(modifier = Modifier.fillMaxWidth().weight(1f, fill = false)) {

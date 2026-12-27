@@ -22,7 +22,9 @@ class SkinTest {
             val backgrounds = listOf(c.bg, c.surface) + if (skin === ClassicSkin) emptyList() else listOf(c.bgSubtle)
             val pairs = backgrounds.flatMap { bg ->
                 listOf(c.ink to bg, c.inkSoft to bg, c.inkMute to bg)
-            } + (c.onPrimary to button) + (dangerText(dark) to c.surface)
+            } + (c.onPrimary to button) + (dangerText(dark) to c.surface) +
+                // Skins with their own colours also use the main colour for small headings
+                (c.palette?.let { listOf(it.primary to c.surface, it.primary to c.bgSubtle) } ?: emptyList())
             pairs.forEach { (text, bg) ->
                 assertTrue(contrast(text, bg) >= 4.5f, "$id dark=$dark: $text on $bg is ${contrast(text, bg)}")
             }
@@ -38,13 +40,22 @@ class SkinTest {
     }
 
     @Test
-    fun paperIsPlain() {
-        assertEquals(4.dp, PaperSkin.radius(999.dp))
-        assertEquals("Daily", PaperSkin.label("daily"))
+    fun modernIsPlain() {
+        assertEquals(4.dp, ModernSkin.radius(999.dp))
+        assertEquals("Daily", ModernSkin.label("daily"))
     }
 
     @Test
-    fun unknownSkinFallsBackToPaper() {
-        assertEquals(PaperSkin, skinFor("gone"))
+    fun everySkinCanBeChosen() {
+        assertEquals(listOf("Modern", "Paper", "Cookbook", "Jars", "8bitstack"), Skins.values.map { it.label })
+        assertEquals(SkinStyle.BOOK, skinFor("cookbook").style)
+        assertEquals(SkinStyle.JARS, skinFor("jars").style)
+    }
+
+    @Test
+    fun unknownSkinFallsBackToModern() {
+        assertEquals(ModernSkin, skinFor("gone"))
+        // "paper" was the first name of Modern, so saved choices keep their look
+        assertEquals(ModernSkin, skinFor("paper"))
     }
 }

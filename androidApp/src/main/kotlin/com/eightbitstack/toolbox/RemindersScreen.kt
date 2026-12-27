@@ -10,7 +10,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -346,7 +345,7 @@ fun ReminderCard(
         }
 
         if (expanded) {
-            HorizontalDivider(color = ToolboxTheme.line, thickness = 1.dp)
+            Rule()
             Column(
                 modifier = Modifier
                     .fillMaxWidth()

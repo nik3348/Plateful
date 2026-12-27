@@ -20,10 +20,11 @@ an update loses saved data.
 
 | Skin | Look | Corners | Type | Lists |
 |---|---|---|---|---|
-| Paper (default) | Off-white, black ink, no shadows or pattern | 4 dp | Plain sans, normal case | Ruled lines, no cards |
+| Modern (default; first called Paper) | Off-white, black ink, no shadows or pattern | 4 dp | Plain sans, normal case | Ruled lines, no cards |
+| Paper | Cream slips on brown wrapping paper, dark ink | 2 dp | Handwritten titles, plain text | Slips of paper |
 | Cookbook | Cream page, brown ink, brick red accent | 6 dp | Serif, italic headings | Dotted lines, framed title |
-| Jars | Pale sage, deep green, wooden shelf | 14 dp, round buttons | Plain sans, normal case | Soft cards; ingredients as labelled jars on a shelf |
-| Classic | Today's look, unchanged | As now | As now | As now |
+| Jars | Pale sage, deep green, wooden shelf | Rounded, round buttons | Plain sans, normal case | Soft cards; ingredients as labelled jars on a shelf |
+| 8bitstack (first called Classic) | Today's look, unchanged | As now | As now | As now |
 
 Decisions:
 
@@ -34,8 +35,8 @@ Decisions:
 - Existing installs move to Paper on update. Classic keeps their old accent.
 - Skins change looks only. Buttons, wording and layout order stay the same. The
   one exception is how a recipe's ingredients are drawn (lines or jars).
-- Long or many ingredients: jars wrap three to a shelf, names wrap to two lines,
-  and the full text stays available to screen readers.
+- Long or many ingredients: jars wrap three to a shelf, and the jars on a shelf grow
+  together so no name is cut off.
 - Phone's built-in fonts only.
 
 ## Approaches

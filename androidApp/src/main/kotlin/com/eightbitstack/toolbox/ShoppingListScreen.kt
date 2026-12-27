@@ -9,7 +9,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -238,7 +237,7 @@ fun ShoppingItemRow(
         }
 
         if (expanded) {
-            HorizontalDivider(color = ToolboxTheme.line, thickness = 1.dp)
+            Rule()
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -264,7 +263,7 @@ fun ShoppingItemRow(
         }
 
         if (!isLast && !expanded) {
-            HorizontalDivider(color = ToolboxTheme.line, thickness = 1.dp)
+            Rule()
         }
     }
     } // end SwipeableRow

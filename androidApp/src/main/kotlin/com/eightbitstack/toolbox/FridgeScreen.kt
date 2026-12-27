@@ -9,7 +9,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -93,7 +92,7 @@ fun FridgeScreen(
                                     },
                                     swipe = state.settings.swipe
                                 )
-                                if (index != items.lastIndex) HorizontalDivider(color = ToolboxTheme.line, thickness = 1.dp)
+                                if (index != items.lastIndex) Rule()
                             }
                         }
                     }

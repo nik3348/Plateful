@@ -238,7 +238,7 @@ class ToolboxRepositoryTest {
     fun testSkinSavesAndReloads() {
         val storage = MockStorage()
         val repo = ToolboxRepository(storage)
-        assertEquals("paper", repo.state.settings.skin)
+        assertEquals("modern", repo.state.settings.skin)
 
         repo.setSkin("classic")
 
@@ -246,7 +246,7 @@ class ToolboxRepositoryTest {
     }
 
     @Test
-    fun testDataSavedBeforeSkinsLoadsAsPaperWithNothingLost() {
+    fun testDataSavedBeforeSkinsLoadsAsModernWithNothingLost() {
         val storage = MockStorage()
         val repo = ToolboxRepository(storage)
         repo.setAccent("forest")
@@ -257,7 +257,7 @@ class ToolboxRepositoryTest {
 
         val old = ToolboxRepository(storage).state
 
-        assertEquals(repo.state.copy(settings = repo.state.settings.copy(skin = "paper")), old)
+        assertEquals(repo.state.copy(settings = repo.state.settings.copy(skin = "modern")), old)
     }
 
     @Test

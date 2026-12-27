@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -252,7 +251,7 @@ private fun DayCard(
                     }
                 }
                 if (index != MEAL_SLOTS.lastIndex) {
-                    HorizontalDivider(color = ToolboxTheme.line, thickness = 1.dp)
+                    Rule()
                 }
             }
         }
