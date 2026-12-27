@@ -169,13 +169,7 @@ let mealSlots: [(key: String, label: String)] = [
     ("breakfast", "Breakfast"), ("lunch", "Lunch"), ("dinner", "Dinner")
 ]
 
-// Swift mirrors of the shared helpers (logic identical to Models.kt's
-// ingredientInFridge / weekdayShort) to avoid cross-language top-level calls.
-func fridgeHasIngredient(_ name: String, _ fridge: [FridgeItem]) -> Bool {
-    let key = name.trimmingCharacters(in: .whitespaces).lowercased()
-    return !key.isEmpty && fridge.contains { $0.name.trimmingCharacters(in: .whitespaces).lowercased() == key }
-}
-
+// Mirrors weekdayShort in Models.kt, to avoid a cross-language top-level call.
 func weekdayShort(_ date: String) -> String {
     let p = date.split(separator: "-").map { Int($0) ?? -1 }
     guard p.count == 3, !p.contains(-1) else { return "" }
@@ -250,15 +244,24 @@ class ToolboxObservableState: ObservableObject, ToolboxRepositoryListener {
         repo.updateRecipe(id: id, name: name, ingredients: ingredients, steps: steps)
     }
     func deleteRecipe(id: String) { repo.deleteRecipe(id: id) }
-    func sendRecipeToShoppingList(id: String) { repo.sendRecipeToShoppingList(id: id) }
+    func isAtHome(name: String) -> Bool { repo.isAtHome(name: name) }
+    func sendRecipeToShoppingList(id: String) -> String? {
+        leftOffMessage(repo.sendRecipeToShoppingList(id: id, all: false))
+    }
+    /// Says what a recipe left off the list, or nil when nothing was.
+    private func leftOffMessage(_ result: AddedToList) -> String? {
+        if result.atHome.isEmpty { return nil }
+        let names = result.atHome.map { "\($0.ingredient.name) (\($0.section.name))" }.joined(separator: ", ")
+        return "Added \(result.added). Left off \(result.atHome.count) you have: \(names)."
+    }
     func setMealSlot(date: String, slot: String, recipeId: String) {
         repo.setMealSlot(date: date, slot: slot, recipeId: recipeId)
     }
     func clearMealSlot(date: String, slot: String) {
         repo.clearMealSlot(date: date, slot: slot)
     }
-    func sendPlannedMealsToShoppingList() {
-        repo.sendPlannedMealsToShoppingList(days: 7)
+    func sendPlannedMealsToShoppingList() -> String? {
+        leftOffMessage(repo.sendPlannedMealsToShoppingList(days: 7, all: false))
     }
     func reset() { repo.reset() }
     func setQuiet(on: Bool) { repo.setQuiet(on: on) }
@@ -634,7 +637,7 @@ struct SwiftHomeScreen: View {
                          count: "\(expiringSoon.count) item\(expiringSoon.count == 1 ? "" : "s")",
                          onOpen: { activeTab = "fridge" }) {
                     if expiringSoon.isEmpty {
-                        Text("Nothing about to expire. Nice fridge.")
+                        Text("Nothing about to expire. Nice work.")
                             .font(.subheadline).foregroundColor(theme.inkMute)
                     } else {
                         HStack(spacing: 8) {
@@ -1517,6 +1520,20 @@ struct SwiftRecipesScreen: View {
     }
 }
 
+extension View {
+    /// Shows what a recipe left off the shopping list, while there is something to say.
+    func leftOffAlert(_ message: Binding<String?>, onClose: @escaping () -> Void = {}) -> some View {
+        alert(
+            "Already in your kitchen",
+            isPresented: Binding(get: { message.wrappedValue != nil }, set: { if !$0 { message.wrappedValue = nil } })
+        ) {
+            Button("OK", action: onClose)
+        } message: {
+            Text(message.wrappedValue ?? "")
+        }
+    }
+}
+
 struct RecipeDetailView: View {
     @ObservedObject var store: ToolboxObservableState
     let recipe: Recipe
@@ -1527,9 +1544,10 @@ struct RecipeDetailView: View {
 
     @State private var planDate = ""
     @State private var planSlot = "dinner"
+    @State private var leftOff: String? = nil
 
     var haveCount: Int {
-        recipe.ingredients.filter { fridgeHasIngredient($0.name, store.state.fridge) }.count
+        recipe.ingredients.filter { store.isAtHome(name: $0.name) }.count
     }
 
     var body: some View {
@@ -1545,7 +1563,7 @@ struct RecipeDetailView: View {
                     }
                     VStack(spacing: 0) {
                         ForEach(Array(recipe.ingredients.enumerated()), id: \.offset) { idx, ing in
-                            let have = fridgeHasIngredient(ing.name, store.state.fridge)
+                            let have = store.isAtHome(name: ing.name)
                             HStack {
                                 Text(have ? "✓" : "•").fontWeight(.bold)
                                     .foregroundColor(have ? SwiftTheme.ok : theme.inkMute).frame(width: 16)
@@ -1596,7 +1614,8 @@ struct RecipeDetailView: View {
                     HStack(spacing: 8) {
                         SwiftChunkyButton(text: "Edit", palette: palette, variant: "outline", size: "sm", action: onEdit)
                         SwiftChunkyButton(text: "🛒 To list", palette: palette, size: "sm") {
-                            store.sendRecipeToShoppingList(id: recipe.id); onClose()
+                            leftOff = store.sendRecipeToShoppingList(id: recipe.id)
+                            if leftOff == nil { onClose() }
                         }
                         Spacer()
                         SwiftChunkyButton(text: "Delete", palette: palette, variant: "ghost", size: "sm") {
@@ -1607,6 +1626,7 @@ struct RecipeDetailView: View {
                 .padding()
             }
             .background(theme.bgSubtle.ignoresSafeArea())
+            .leftOffAlert($leftOff, onClose: onClose)
             .navigationTitle(recipe.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", action: onClose) } }
@@ -1732,6 +1752,7 @@ struct SwiftMealPlannerScreen: View {
     let theme: SwiftTheme
 
     @State private var picking: MealSlotRef? = nil
+    @State private var leftOff: String? = nil
 
     var days: [String] { (0..<7).map { DateUtils.shared.getTodayPlusDays(days: Int32($0)) } }
 
@@ -1750,10 +1771,12 @@ struct SwiftMealPlannerScreen: View {
                     }
                     Spacer()
                     if !store.state.mealPlan.isEmpty {
-                        Button("🛒 To list") { store.sendPlannedMealsToShoppingList() }
+                        Button("🛒 To list") { leftOff = store.sendPlannedMealsToShoppingList() }
                             .font(.caption).foregroundColor(palette.primary)
                     }
-                }.padding(.top, 8)
+                }
+                .padding(.top, 8)
+                .leftOffAlert($leftOff)
 
                 if store.state.recipes.isEmpty {
                     Text("Save a recipe first, then plan it onto a day.")
@@ -1881,7 +1904,7 @@ struct SwiftMeScreen: View {
                             Text("Dark mode").font(.system(size: 13, weight: .bold)).foregroundColor(theme.ink)
                         }.tint(palette.primary)
                         Toggle(isOn: $expiryNotifications) {
-                            Text("Fridge expiry alerts").font(.system(size: 13, weight: .bold)).foregroundColor(theme.ink)
+                            Text("Kitchen expiry alerts").font(.system(size: 13, weight: .bold)).foregroundColor(theme.ink)
                         }.tint(palette.primary)
                     }
                     .padding(14)

@@ -41,7 +41,7 @@ Omitted fields on `edit` stay as they are. `match` is an id or exact name.
 | `delete` | `type`, `match` |
 | `plan` | `recipe` (id or name), `date`, `slot` |
 | `unplan` | `date`, `slot` |
-| `to-list` | `recipe`, or `days` (1 to 31) for all planned meals |
+| `to-list` | `recipe`, or `days` (1 to 31) for all planned meals. Leaves off what is at home and says so; `all`: true adds everything. Tell the user what was left off |
 | `settings` | any of `skin`, `darkMode`, `accent`, `pattern`, `quietHours`, `expiryNotifications` |
 
 | `type` | Fields (first is required on add) |
@@ -73,7 +73,7 @@ There is also **`iosApp/`** (an Xcode project, not a Gradle module): a SwiftUI a
 
 ### Kitchen
 
-The Kitchen tab is still called `fridge` in code (tab id, `FridgeItem`, `state.fridge`). `FridgeItem.location` is the id of a `KitchenSection`, and `state.places` remembers where each item name last lived. `Kitchen.kt` (`sharedLogic`) holds the lookups: use `sectionOf`, `sectionFor`, `itemsIn` and `nameKey` rather than comparing locations or names directly.
+The Kitchen tab is still called `fridge` in code (tab id, `FridgeItem`, `state.fridge`). `FridgeItem.location` is the id of a `KitchenSection`, and `state.places` remembers where each item name last lived. `Kitchen.kt` (`sharedLogic`) holds the lookups: use `sectionOf`, `sectionFor`, `itemsIn`, `itemAtHome` and `nameKey` rather than comparing locations or names directly.
 
 ### Persistence
 

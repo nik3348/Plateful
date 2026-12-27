@@ -319,22 +319,32 @@ class ToolboxRepository(private val storage: StorageProvider = KeyValueStorage()
         )
     }
 
-    fun sendRecipeToShoppingList(id: String): Int {
-        val recipe = state.recipes.firstOrNull { it.id == id } ?: return 0
-        return addMissingToShoppingList(recipe.ingredients)
+    /** Leaves off what is at home, unless [all]. */
+    fun sendRecipeToShoppingList(id: String, all: Boolean = false): AddedToList {
+        val recipe = state.recipes.firstOrNull { it.id == id } ?: return AddedToList(0, emptyList())
+        return addMissingToShoppingList(recipe.ingredients, all)
     }
 
-    /** Adds each ingredient once, skipping what is already on the list unchecked. Returns how many were added. */
-    private fun addMissingToShoppingList(ingredients: List<RecipeIngredient>): Int {
+    /** Adds each ingredient once, skipping what is already on the list unchecked, and what is at home unless [all]. */
+    private fun addMissingToShoppingList(ingredients: List<RecipeIngredient>, all: Boolean): AddedToList {
+        val today = DateUtils.getTodayPlusDays(0)
         val listed = state.shoppingList.filter { !it.checked }.map { it.name.trim().lowercase() }.toSet()
-        val missing = ingredients
+        val (atHome, missing) = ingredients
             .distinctBy { it.name.trim().lowercase() }
             .filter { it.name.isNotBlank() && it.name.trim().lowercase() !in listed }
-        if (missing.isEmpty()) return 0
-        val newItems = missing.map { ShoppingListItem("s_" + getUniqueId(), it.name.trim(), it.qty.trim().ifEmpty { "1" }, checked = false) }
-        state = state.copy(shoppingList = state.shoppingList + newItems)
-        return missing.size
+            .map { it to if (all) null else state.itemAtHome(it.name, today) }
+            .partition { (_, item) -> item != null }
+        if (missing.isNotEmpty()) {
+            val newItems = missing.map { (ingredient, _) ->
+                ShoppingListItem("s_" + getUniqueId(), ingredient.name.trim(), ingredient.qty.trim().ifEmpty { "1" }, checked = false)
+            }
+            state = state.copy(shoppingList = state.shoppingList + newItems)
+        }
+        return AddedToList(missing.size, atHome.map { (ingredient, item) -> AtHome(ingredient, state.sectionOf(item!!)) })
     }
+
+    /** For the iPhone app: whether a recipe would leave this ingredient off the list. */
+    fun isAtHome(name: String): Boolean = state.itemAtHome(name, DateUtils.getTodayPlusDays(0)) != null
 
     // --- Meal planner ---
 
@@ -350,11 +360,11 @@ class ToolboxRepository(private val storage: StorageProvider = KeyValueStorage()
     }
 
     /** Adds the ingredients of every recipe planned in the next [days] days to the
-     *  shopping list, skipping anything already on it. */
-    fun sendPlannedMealsToShoppingList(days: Int = 7): Int {
+     *  shopping list, skipping anything already on it, and what is at home unless [all]. */
+    fun sendPlannedMealsToShoppingList(days: Int = 7, all: Boolean = false): AddedToList {
         val window = (0 until days).map { DateUtils.getTodayPlusDays(it) }.toSet()
         val recipeIds = state.mealPlan.filter { it.date in window }.map { it.recipeId }.toSet()
-        return addMissingToShoppingList(state.recipes.filter { it.id in recipeIds }.flatMap { it.ingredients })
+        return addMissingToShoppingList(state.recipes.filter { it.id in recipeIds }.flatMap { it.ingredients }, all)
     }
 
     fun setAccent(accent: String) {

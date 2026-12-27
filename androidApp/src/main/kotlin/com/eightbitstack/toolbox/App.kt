@@ -31,8 +31,11 @@ import java.time.LocalDate
 // would overwrite the first one's changes.
 val sharedRepository by lazy { ToolboxRepository() }
 
-fun addedToListMessage(added: Int) =
-    if (added == 0) "Already on your list" else "${plural(added, "ingredient")} added"
+fun addedToListMessage(added: Int, atHome: Int = 0) = when {
+    added > 0 -> "${plural(added, "ingredient")} added"
+    atHome > 0 -> "Nothing added"
+    else -> "Already on your list"
+}
 
 @Composable
 fun App(
@@ -50,10 +53,36 @@ fun App(
         delete()
         undo = message to before
     }
-    fun addToList(add: () -> Int) {
+    // Kept after closing, so the sheet does not go blank while it slides away
+    var leftOff by remember { mutableStateOf<LeftOff?>(null) }
+    var leftOffOpen by remember { mutableStateOf(false) }
+    fun addToList(add: () -> AddedToList) {
         val before = repository.state
-        val added = add()
-        undo = addedToListMessage(added) to before.takeIf { added > 0 }
+        val result = add()
+        if (result.atHome.isEmpty()) {
+            undo = addedToListMessage(result.added) to before.takeIf { result.added > 0 }
+        } else {
+            undo = null
+            leftOff = LeftOff(result, before, after = repository.state)
+            leftOffOpen = true
+        }
+    }
+    fun addBack(item: AtHome) {
+        val current = leftOff ?: return
+        // A change made by the connector meanwhile must not be undone along with these
+        val untouched = repository.state == current.after
+        repository.addShoppingItem(item.ingredient.name.trim(), item.ingredient.qty.trim())
+        leftOff = current.copy(
+            addedBack = current.addedBack + item,
+            after = if (untouched) repository.state else current.after
+        )
+    }
+    // The sheet covers the Undo message, so it shows once the sheet is closed
+    fun closeLeftOff() {
+        val current = leftOff?.takeIf { leftOffOpen } ?: return
+        leftOffOpen = false
+        val canUndo = current.totalAdded > 0 && repository.state == current.after
+        undo = addedToListMessage(current.totalAdded, current.result.atHome.size) to current.before.takeIf { canUndo }
     }
     LaunchedEffect(undo) {
         if (undo != null) {
@@ -368,6 +397,10 @@ fun App(
                             .padding(16.dp)
                     )
                 }
+            }
+
+            Sheet(open = leftOffOpen, onClose = ::closeLeftOff, title = leftOff?.title) {
+                leftOff?.let { LeftOffList(it, onAdd = ::addBack, onDone = ::closeLeftOff) }
             }
 
             // Tab bar container at the bottom

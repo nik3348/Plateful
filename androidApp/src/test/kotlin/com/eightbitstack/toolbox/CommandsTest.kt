@@ -145,8 +145,10 @@ class CommandsTest {
 
     @Test
     fun sendsToList() {
-        assertEquals("ok: 4 ingredients added", run("""{"do":"to-list","recipe":"rc1"}"""))
-        assertEquals("ok: Already on your list", run("""{"do":"to-list","recipe":"rc1"}"""))
+        val leftOff = "Left off, at home: Milk (Fridge)"
+        assertEquals("ok: 3 ingredients added. $leftOff", run("""{"do":"to-list","recipe":"rc1"}"""))
+        assertEquals("ok: Nothing added. $leftOff", run("""{"do":"to-list","days":7}"""))
+        assertEquals("ok: 1 ingredient added", run("""{"do":"to-list","recipe":"rc1","all":true}"""))
         assertEquals("ok: Already on your list", run("""{"do":"to-list","days":7}"""))
     }
 
@@ -204,6 +206,7 @@ class CommandsTest {
             """{"do":"to-list"}""",
             """{"do":"to-list","recipe":"rc1","days":7}""",
             """{"do":"to-list","days":0}""",
+            """{"do":"to-list","days":7,"all":"yes"}""",
             """{"do":"settings"}""",
             """{"do":"settings","skin":"paper"}""",
             """{"do":"settings","darkMode":true,"accent":"pink"}"""

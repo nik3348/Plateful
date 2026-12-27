@@ -30,6 +30,7 @@ fun EditSections(
     var newName by remember { mutableStateOf("") }
     var addRefused by remember { mutableStateOf(false) }
 
+    // Also turns off renaming and deleting, which would drop what was typed
     val sheet = LocalSheetGuard.current
     val changed = newName.isNotBlank() || state.sections.any { it.id == renaming && it.name != renameText }
     SideEffect { sheet.changed = changed }
@@ -56,13 +57,13 @@ fun EditSections(
                         HeaderIcon(Glyph.DOWN, "Move ${section.name} down", enabled = index < state.sections.lastIndex) {
                             onMove(section.id, index + 1)
                         }
-                        HeaderIcon(Glyph.EDIT, "Rename ${section.name}") {
+                        HeaderIcon(Glyph.EDIT, "Rename ${section.name}", enabled = !changed) {
                             renaming = section.id
                             renameText = section.name
                             renameRefused = false
                             deleting = null
                         }
-                        HeaderIcon(Glyph.DELETE, "Delete ${section.name}", enabled = state.sections.size > 1) {
+                        HeaderIcon(Glyph.DELETE, "Delete ${section.name}", enabled = state.sections.size > 1 && !changed) {
                             if (state.itemsIn(section.id).isEmpty()) onDelete(section.id, null) else deleting = section.id
                             renaming = null
                         }

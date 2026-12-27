@@ -45,6 +45,17 @@ data class Recipe(
     val steps: List<String>
 )
 
+/** An ingredient left off the shopping list because there is some in [section]. */
+data class AtHome(
+    val ingredient: RecipeIngredient,
+    val section: KitchenSection
+)
+
+data class AddedToList(
+    val added: Int,
+    val atHome: List<AtHome>
+)
+
 data class MealPlanEntry(
     val id: String,
     val date: String, // "YYYY-MM-DD"

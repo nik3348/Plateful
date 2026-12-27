@@ -36,3 +36,9 @@ fun ToolboxState.sectionFor(name: String): KitchenSection = sectionOrFirst(place
 fun ToolboxState.itemsIn(sectionId: String): List<FridgeItem> = fridge
     .filter { sectionOf(it).id == sectionId }
     .sortedWith(compareBy({ it.expiry.ifEmpty { "9999" } }, { it.name.lowercase() }))
+
+/** An item of this name that need not be bought: not running low, and not past its date on [today]. */
+fun ToolboxState.itemAtHome(name: String, today: String): FridgeItem? {
+    val key = nameKey(name)
+    return fridge.firstOrNull { !it.low && (it.expiry.isEmpty() || it.expiry >= today) && nameKey(it.name) == key }
+}

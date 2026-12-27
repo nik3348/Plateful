@@ -233,4 +233,84 @@ class KitchenTest {
         repo.restockFridgeItem(add("Cumin", "spices").id)
         assertEquals("1", listed("Cumin").single().qty)
     }
+
+    private val today = DateUtils.getTodayPlusDays(0)
+
+    private fun recipe(vararg ingredients: Pair<String, String>): String {
+        repo.addRecipe("Test meal", ingredients.map { RecipeIngredient(it.first, it.second) }, emptyList())
+        return repo.state.recipes.last().id
+    }
+
+    @Test
+    fun recipesLeaveOffWhatIsAtHome() {
+        add("soy  sauce", "pantry")
+        add("Green onion", "spices")
+        val id = recipe("Soy sauce" to "3 Tbsp", "Green onions" to "2", "Salmon fillets" to "2")
+        val result = repo.sendRecipeToShoppingList(id)
+        assertEquals(1, result.added)
+        assertEquals(
+            listOf("Soy sauce" to "Pantry", "Green onions" to "Spice rack"),
+            result.atHome.map { it.ingredient.name to it.section.name }
+        )
+        assertEquals("3 Tbsp", result.atHome.first().ingredient.qty)
+        assertEquals(1, listed("Salmon fillets").size)
+        assertTrue(listed("Soy sauce").isEmpty())
+    }
+
+    @Test
+    fun aSimilarNameIsNotAtHome() {
+        add("Salmon", "freezer")
+        assertEquals(1, repo.sendRecipeToShoppingList(recipe("Salmon fillets" to "2")).added)
+    }
+
+    @Test
+    fun whatIsRunningLowIsBought() {
+        repo.setLow(add("Paprika", "spices").id, true)
+        repo.deleteShoppingItem(listed("Paprika").single().id)
+        assertEquals(1, repo.sendRecipeToShoppingList(recipe("Paprika" to "1 tsp")).added)
+    }
+
+    @Test
+    fun foodPastItsDateIsBoughtButNotOnTheDayItself() {
+        add("Cream", "fridge", expiry = DateUtils.getTodayPlusDays(-1))
+        add("Yogurt", "fridge", expiry = today)
+        val result = repo.sendRecipeToShoppingList(recipe("Cream" to "1", "Yogurt" to "1"))
+        assertEquals(listOf("Yogurt"), result.atHome.map { it.ingredient.name })
+        assertEquals(1, listed("Cream").size)
+    }
+
+    @Test
+    fun aFreshOneCountsBesideAnOldOne() {
+        add("Cream", "fridge", expiry = DateUtils.getTodayPlusDays(-1))
+        add("Cream", "freezer")
+        assertEquals("Freezer", repo.sendRecipeToShoppingList(recipe("Cream" to "1")).atHome.single().section.name)
+    }
+
+    @Test
+    fun whatIsListedIsNotReportedAsAtHome() {
+        add("Oats", "pantry")
+        repo.addShoppingItem("Oats", "1")
+        val result = repo.sendRecipeToShoppingList(recipe("Oats" to "1 cup"))
+        assertEquals(0, result.added)
+        assertTrue(result.atHome.isEmpty())
+    }
+
+    @Test
+    fun everythingCanBeAddedAnyway() {
+        add("Oats", "pantry")
+        val result = repo.sendRecipeToShoppingList(recipe("Oats" to "1 cup"), all = true)
+        assertEquals(1, result.added)
+        assertTrue(result.atHome.isEmpty())
+    }
+
+    @Test
+    fun plannedMealsLeaveOffWhatIsAtHomeOnce() {
+        repo.state.mealPlan.forEach { repo.clearMealSlot(it.date, it.slot) }
+        add("Oats", "pantry")
+        repo.setMealSlot(today, "breakfast", recipe("Oats" to "1 cup", "Honey" to "1"))
+        repo.setMealSlot(today, "lunch", recipe("oats" to "2 cups"))
+        val result = repo.sendPlannedMealsToShoppingList(7)
+        assertEquals(1, result.added)
+        assertEquals(listOf("Oats"), result.atHome.map { it.ingredient.name })
+    }
 }

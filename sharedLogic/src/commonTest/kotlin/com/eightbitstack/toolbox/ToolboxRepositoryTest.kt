@@ -334,8 +334,8 @@ class ToolboxRepositoryTest {
     fun testSendRecipeToShoppingListAddsEverythingNotAlreadyListed() {
         val repo = ToolboxRepository(MockStorage())
         // Set up the scenario explicitly so it doesn't depend on seed contents:
-        // "Tofu" is in the fridge, which must not matter; "Coffee beans" is already on the list.
-        repo.addFridge("Tofu", "1 block", "2026-12-31", "fridge")
+        // "Tofu" is long past its date, so it does not count as at home; "Coffee beans" is already on the list.
+        repo.addFridge("Tofu", "1 block", "2020-12-31", "fridge")
         repo.addShoppingItem("Coffee beans", "1 bag")
         repo.addRecipe(
             "Test meal",
@@ -349,8 +349,8 @@ class ToolboxRepositoryTest {
         val recipe = repo.state.recipes.first { it.name == "Test meal" }
         val sizeBefore = repo.state.shoppingList.size
 
-        assertEquals(2, repo.sendRecipeToShoppingList(recipe.id))
-        assertEquals(0, repo.sendRecipeToShoppingList(recipe.id), "everything is already on the list")
+        assertEquals(2, repo.sendRecipeToShoppingList(recipe.id).added)
+        assertEquals(0, repo.sendRecipeToShoppingList(recipe.id).added, "everything is already on the list")
 
         assertEquals(sizeBefore + 2, repo.state.shoppingList.size)
         assertTrue(repo.state.shoppingList.any { it.name == "Tofu" && !it.checked })
@@ -380,7 +380,7 @@ class ToolboxRepositoryTest {
     @Test
     fun testSendPlannedMealsAddsMissingIngredientsForWindow() {
         val repo = ToolboxRepository(MockStorage())
-        repo.addFridge("Eggs", "6", "2026-12-31", "fridge")
+        repo.addFridge("Eggs", "6", "", "fridge")
         repo.addRecipe("Omelette", listOf(RecipeIngredient("Eggs", "3"), RecipeIngredient("Cheese", "50 g")), listOf("Cook."))
         val omelette = repo.state.recipes.first { it.name == "Omelette" }
         repo.setMealSlot(DateUtils.getTodayPlusDays(2), "breakfast", omelette.id)
@@ -390,13 +390,13 @@ class ToolboxRepositoryTest {
         repo.setMealSlot(DateUtils.getTodayPlusDays(30), "dinner", farOff.id)
 
         val sizeBefore = repo.state.shoppingList.size
-        val added = repo.sendPlannedMealsToShoppingList(days = 7)
+        val added = repo.sendPlannedMealsToShoppingList(days = 7).added
 
         assertTrue(added > 0)
         assertEquals(sizeBefore + added, repo.state.shoppingList.size)
 
         assertTrue(repo.state.shoppingList.any { it.name == "Cheese" && !it.checked }) // missing -> added
-        assertTrue(repo.state.shoppingList.any { it.name == "Eggs" && !it.checked }) // fridge is ignored
+        assertTrue(repo.state.shoppingList.none { it.name == "Eggs" }) // at home -> left off
         assertTrue(repo.state.shoppingList.none { it.name == "Truffle" }) // outside window -> skipped
     }
 

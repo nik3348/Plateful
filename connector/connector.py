@@ -9,7 +9,7 @@
   ./toolbox setup          write connector.properties and start the service
   ./toolbox serve          run the service the app syncs with
 
-The changes are described in docs/superpowers/specs/2026-12-27-connector-design.md.
+The changes are described in CLAUDE.md.
 """
 import hmac
 import json

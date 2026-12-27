@@ -6,7 +6,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeParseException
 
 // The changes an agent can make through the connector. The fields are listed in
-// docs/superpowers/specs/2026-12-27-connector-design.md.
+// CLAUDE.md.
 
 private class Refused(message: String) : Exception(message)
 
@@ -230,12 +230,19 @@ private fun unplan(repo: ToolboxRepository, c: JSONObject): String {
 }
 
 private fun toList(repo: ToolboxRepository, c: JSONObject): String {
-    c.allowOnly(listOf("do", "recipe", "days"))
+    c.allowOnly(listOf("do", "recipe", "days", "all"))
+    val all = c.flag("all") == true
     if (c.has("recipe") == c.has("days")) refuse("give either recipe or days")
-    if (c.has("recipe")) return addedToListMessage(repo.sendRecipeToShoppingList(findRecipe(repo, c, "recipe").id))
+    if (c.has("recipe")) return addedAnswer(repo.sendRecipeToShoppingList(findRecipe(repo, c, "recipe").id, all))
     val days = c.get("days") as? Int
     if (days == null || days !in 1..31) refuse("days must be a whole number from 1 to 31")
-    return addedToListMessage(repo.sendPlannedMealsToShoppingList(days))
+    return addedAnswer(repo.sendPlannedMealsToShoppingList(days, all))
+}
+
+private fun addedAnswer(result: AddedToList): String {
+    val message = addedToListMessage(result.added, result.atHome.size)
+    if (result.atHome.isEmpty()) return message
+    return "$message. Left off, at home: ${result.atHome.joinToString { "${it.ingredient.name} (${it.section.name})" }}"
 }
 
 private fun changeSettings(repo: ToolboxRepository, c: JSONObject): String {

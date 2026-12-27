@@ -170,7 +170,7 @@ enum ReminderScheduler {
         triggerComps.minute = 0
 
         let todayContent = UNMutableNotificationContent()
-        todayContent.title = "Fridge Expiry Alert"
+        todayContent.title = "Kitchen expiry alert"
         todayContent.body = "\(f.name) expires today!"
         todayContent.sound = .default
         todayContent.interruptionLevel = .active
@@ -189,7 +189,7 @@ enum ReminderScheduler {
             triggerCompsY.minute = 0
 
             let tomorrowContent = UNMutableNotificationContent()
-            tomorrowContent.title = "Fridge Expiry Alert"
+            tomorrowContent.title = "Kitchen expiry alert"
             tomorrowContent.body = "\(f.name) expires tomorrow!"
             tomorrowContent.sound = .default
             tomorrowContent.interruptionLevel = .active

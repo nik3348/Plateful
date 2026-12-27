@@ -103,7 +103,7 @@ Added 6, you have 5
 
 ## iPhone
 
-It shows each item's section name and offers the user's sections when adding, editing or moving shopping. It has no section editing, Running low button or put-away sheet. Recipes follow the same at-home rule, and the message says how many were left off.
+It shows each item's section name and offers the user's sections when adding, editing or moving shopping. It has no section editing, Running low button or put-away sheet. Recipes follow the same at-home rule, and a message lists what was left off.
 
 The iPhone app cannot be built on this Linux machine, so that part needs a build on a Mac before it is relied on.
 

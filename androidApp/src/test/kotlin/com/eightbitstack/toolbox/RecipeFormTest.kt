@@ -29,5 +29,15 @@ class RecipeFormTest {
         assertEquals("4 steps", plural(4, "step"))
         assertEquals("1 ingredient added", addedToListMessage(1))
         assertEquals("Already on your list", addedToListMessage(0))
+        assertEquals("Nothing added", addedToListMessage(0, atHome = 2))
+    }
+
+    @Test
+    fun leftOffTitleCountsWhatIsAddedBack() {
+        val state = ToolboxRepository(MemoryStorage()).state
+        val soy = AtHome(RecipeIngredient("Soy sauce", "3 Tbsp"), DEFAULT_SECTIONS.first())
+        val leftOff = LeftOff(AddedToList(0, listOf(soy, soy.copy(ingredient = RecipeIngredient("Honey", "")))), state, state)
+        assertEquals("You have 2", leftOff.title)
+        assertEquals("Added 1, you have 1", leftOff.copy(addedBack = listOf(soy)).title)
     }
 }
