@@ -161,7 +161,10 @@ let alertModes: [(key: String, label: String, sub: String, emoji: String)] = [
 let repeatOptions: [(value: String, label: String)] = [
     ("", "once"), ("daily", "daily"), ("weekdays", "weekdays"), ("weekly", "weekly"), ("monthly", "monthly")
 ]
-let fridgeLocations = ["fridge", "freezer", "pantry"]
+/// The section an item is in, or the first one if its own is missing.
+func kitchenSection(_ id: String, _ sections: [KitchenSection]) -> KitchenSection? {
+    sections.first { $0.id == id } ?? sections.first
+}
 let mealSlots: [(key: String, label: String)] = [
     ("breakfast", "Breakfast"), ("lunch", "Lunch"), ("dinner", "Dinner")
 ]
@@ -497,7 +500,7 @@ struct SwiftTabBar: View {
         HStack {
             tabButton(id: "home", label: "Home", icon: "house.fill")
             tabButton(id: "reminders", label: "Quiet", icon: "bell.slash.fill")
-            tabButton(id: "fridge", label: "Fridge", icon: "thermometer.snowflake")
+            tabButton(id: "fridge", label: "Kitchen", icon: "thermometer.snowflake")
             tabButton(id: "shopping", label: "List", icon: "cart.fill")
         }
         .padding(.horizontal, 10)
@@ -713,7 +716,7 @@ struct SwiftHomeScreen: View {
                 VStack(spacing: 12) {
                     HStack(spacing: 12) {
                         toolTile(label: "Quiet Reminders", sub: "\(activeReminderCount) active", emoji: "🔕", color: palette.primary, tint: theme.paletteTint(palette), tab: "reminders")
-                        toolTile(label: "Fridge", sub: "\(store.state.fridge.count) items", emoji: "❄", color: theme.fridgeAccent, tint: theme.fridgeTint, tab: "fridge")
+                        toolTile(label: "Kitchen", sub: "\(store.state.fridge.count) items", emoji: "❄", color: theme.fridgeAccent, tint: theme.fridgeTint, tab: "fridge")
                     }
                     HStack(spacing: 12) {
                         toolTile(label: "Shopping", sub: "\(uncheckedItems.count) items left", emoji: "🛒", color: theme.shoppingAccent, tint: theme.shoppingTint, tab: "shopping")
@@ -1090,15 +1093,15 @@ struct SwiftFridgeScreen: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
-                        SwiftKicker(text: "Cold storage", color: theme.fridgeAccent)
-                        Text("Fridge")
+                        SwiftKicker(text: "What you have", color: theme.fridgeAccent)
+                        Text("Kitchen")
                             .font(.system(.largeTitle, design: .serif))
                             .foregroundColor(theme.ink)
                     }
                     .padding(.top, 8)
 
                     if sorted.isEmpty {
-                        Text("Fridge is empty. Tap + to add what you have.")
+                        Text("Nothing here yet. Tap + to add what you have.")
                             .font(.subheadline).foregroundColor(theme.inkMute)
                             .frame(maxWidth: .infinity).padding(.vertical, 40)
                             .overlay(RoundedRectangle(cornerRadius: 14).stroke(theme.line, lineWidth: 1.5))
@@ -1119,7 +1122,7 @@ struct SwiftFridgeScreen: View {
             .padding(.trailing, 16).padding(.bottom, 96)
         }
         .sheet(isPresented: $sheetOpen) {
-            FridgeFormView(palette: palette, theme: theme, initial: editing) { name, qty, expiry, location in
+            FridgeFormView(palette: palette, theme: theme, sections: store.state.sections, initial: editing) { name, qty, expiry, location in
                 if let e = editing {
                     store.updateFridge(id: e.id, name: name, qty: qty, expiry: expiry, location: location)
                 } else {
@@ -1138,7 +1141,7 @@ struct SwiftFridgeScreen: View {
                 Rectangle().fill(urgencyColor(days)).frame(width: 5)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(item.name).font(.system(.headline, design: .serif)).foregroundColor(theme.ink)
-                    Text("\(item.qty) · \(item.location)").font(.subheadline).foregroundColor(theme.inkMute)
+                    Text([item.qty, kitchenSection(item.location, store.state.sections)?.name ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")).font(.subheadline).foregroundColor(theme.inkMute)
                 }
                 .padding(.leading, 12).padding(.vertical, 12)
                 Spacer()
@@ -1181,13 +1184,14 @@ struct SwiftFridgeScreen: View {
 struct FridgeFormView: View {
     let palette: SwiftBrandPalette
     let theme: SwiftTheme
+    let sections: [KitchenSection]
     let initial: FridgeItem?
     let onSave: (String, String, String, String) -> Void
     let onCancel: () -> Void
 
     @State private var name = ""
     @State private var qty = ""
-    @State private var location = "fridge"
+    @State private var location = ""
     @State private var expiry = ""
 
     var body: some View {
@@ -1201,9 +1205,11 @@ struct FridgeFormView: View {
                         TextField("1 carton", text: $qty).textFieldStyle(RoundedBorderTextFieldStyle())
                     }
                     field("Location") {
-                        HStack(spacing: 6) {
-                            ForEach(fridgeLocations, id: \.self) { loc in
-                                SwiftChip(label: loc, active: location == loc, palette: palette, theme: theme) { location = loc }
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 6) {
+                                ForEach(sections, id: \.id) { section in
+                                    SwiftChip(label: section.name, active: location == section.id, palette: palette, theme: theme) { location = section.id }
+                                }
                             }
                         }
                     }
@@ -1220,7 +1226,7 @@ struct FridgeFormView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: onCancel) }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        onSave(name, qty.isEmpty ? "1" : qty, expiry, location)
+                        onSave(name, qty, expiry, location)
                     }
                     .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
@@ -1228,8 +1234,9 @@ struct FridgeFormView: View {
         }
         .onAppear {
             if let i = initial {
-                name = i.name; qty = i.qty; location = i.location; expiry = i.expiry
+                name = i.name; qty = i.qty; location = kitchenSection(i.location, sections)?.id ?? ""; expiry = i.expiry
             } else {
+                location = sections.first?.id ?? ""
                 expiry = DateUtils.shared.getTodayPlusDays(days: 7)
             }
         }
@@ -1296,7 +1303,7 @@ struct SwiftShoppingScreen: View {
                     HStack {
                         SwiftKicker(text: "In cart", color: theme.inkMute)
                         Spacer()
-                        Button("To Fridge") {
+                        Button("To kitchen") {
                             fridgeMove = .bulk(checkedItems.count)
                         }
                         .font(.caption).foregroundColor(palette.primary)
@@ -1312,11 +1319,11 @@ struct SwiftShoppingScreen: View {
         .sheet(item: $fridgeMove) { move in
             let message: String = {
                 switch move {
-                case .single(let item): return "Moving \(item.name) from your list into the fridge tracker."
-                case .bulk(let n): return "Moving \(n) bought item\(n == 1 ? "" : "s") from your list into the fridge tracker."
+                case .single(let item): return "Moving \(item.name) from your list into the kitchen."
+                case .bulk(let n): return "Moving \(n) bought item\(n == 1 ? "" : "s") from your list into the kitchen."
                 }
             }()
-            SendToFridgeView(palette: palette, theme: theme, message: message) { location, expiry in
+            SendToFridgeView(palette: palette, theme: theme, sections: store.state.sections, message: message) { location, expiry in
                 switch move {
                 case .single(let item):
                     store.purchaseShoppingItem(id: item.id, location: location, expiry: expiry)
@@ -1377,11 +1384,12 @@ enum FridgeMove: Identifiable {
 struct SendToFridgeView: View {
     let palette: SwiftBrandPalette
     let theme: SwiftTheme
+    let sections: [KitchenSection]
     let message: String
     let onSave: (String, String) -> Void
     let onCancel: () -> Void
 
-    @State private var location = "fridge"
+    @State private var location = ""
     @State private var expiry = ""
 
     var body: some View {
@@ -1402,9 +1410,11 @@ struct SendToFridgeView: View {
                         TextField("2026-01-01", text: $expiry).textFieldStyle(RoundedBorderTextFieldStyle())
                     }
                     field("Where") {
-                        HStack(spacing: 6) {
-                            ForEach(fridgeLocations, id: \.self) { loc in
-                                SwiftChip(label: loc, active: location == loc, palette: palette, theme: theme) { location = loc }
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 6) {
+                                ForEach(sections, id: \.id) { section in
+                                    SwiftChip(label: section.name, active: location == section.id, palette: palette, theme: theme) { location = section.id }
+                                }
                             }
                         }
                     }
@@ -1412,7 +1422,7 @@ struct SendToFridgeView: View {
                 .padding()
             }
             .background(theme.bgSubtle.ignoresSafeArea())
-            .navigationTitle("Add to fridge")
+            .navigationTitle("Add to kitchen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: onCancel) }
@@ -1422,6 +1432,7 @@ struct SendToFridgeView: View {
             }
         }
         .onAppear {
+            if location.isEmpty { location = sections.first?.id ?? "" }
             if expiry.isEmpty { expiry = DateUtils.shared.getTodayPlusDays(days: 7) }
         }
     }
@@ -1528,7 +1539,7 @@ struct RecipeDetailView: View {
                     HStack {
                         SwiftKicker(text: "Ingredients", color: theme.inkMute)
                         Spacer()
-                        Text("\(haveCount) of \(recipe.ingredients.count) in fridge")
+                        Text("\(haveCount) of \(recipe.ingredients.count) in kitchen")
                             .font(.system(size: 10, design: .monospaced))
                             .foregroundColor(haveCount == recipe.ingredients.count && !recipe.ingredients.isEmpty ? SwiftTheme.ok : theme.inkMute)
                     }
@@ -1540,7 +1551,7 @@ struct RecipeDetailView: View {
                                     .foregroundColor(have ? SwiftTheme.ok : theme.inkMute).frame(width: 16)
                                 Text(ing.name).foregroundColor(theme.ink)
                                 Spacer()
-                                Text(have ? "in fridge" : ing.qty)
+                                Text(have ? "in kitchen" : ing.qty)
                                     .font(.system(size: 11, design: .monospaced))
                                     .foregroundColor(have ? SwiftTheme.ok : theme.inkMute)
                             }
