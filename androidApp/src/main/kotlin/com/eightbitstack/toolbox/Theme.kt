@@ -119,6 +119,14 @@ object ToolboxTheme {
         @Composable
         get() = if (LocalDarkMode.current) Color(0xFF475569) else Color(0xFFCBD5E1)
 
+    val scrim: Color
+        @Composable
+        get() = if (LocalDarkMode.current) Color(0xFF000000) else Color(0xFF0F172A)
+
+    val shadowBase: Color
+        @Composable
+        get() = if (LocalDarkMode.current) Color(0xFF000000) else Color(0xFF090D16)
+
     val activePalette: BrandPalette
         @Composable
         @ReadOnlyComposable

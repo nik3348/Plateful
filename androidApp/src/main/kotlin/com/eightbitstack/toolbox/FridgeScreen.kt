@@ -18,6 +18,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.IntrinsicSize
 
+fun urgencyColor(days: Int, danger: androidx.compose.ui.graphics.Color, warn: androidx.compose.ui.graphics.Color, ok: androidx.compose.ui.graphics.Color): androidx.compose.ui.graphics.Color = when {
+    days <= 1 -> danger
+    days <= 3 -> warn
+    else -> ok
+}
+
 @Composable
 fun FridgeScreen(
     state: ToolboxState,
@@ -122,34 +128,38 @@ fun FridgeScreen(
                         }
                     } else {
                         sorted.forEach { (item, days) ->
-                            val expanded = expandedId == item.id
-                            FridgeRow(
-                                item = item,
-                                days = days,
-                                expanded = expanded,
-                                onExpand = { expandedId = if (expanded) null else item.id },
-                                onUsed = {
-                                    expandedId = null
-                                    onConsume(item.id)
-                                },
-                                onToss = {
-                                    expandedId = null
-                                    onConsume(item.id)
-                                },
-                                onRestock = {
-                                    expandedId = null
-                                    onRestock(item.id)
-                                },
-                                onNudge = {
-                                    expandedId = null
-                                    onNudge(item.name)
-                                },
-                                onEdit = {
-                                    editFor = item
-                                    sheetOpen = true
-                                    expandedId = null
-                                }
-                            )
+                            key(item.id) {
+                                val expanded = expandedId == item.id
+                                FridgeRow(
+                                    item = item,
+                                    days = days,
+                                    expanded = expanded,
+                                    onExpand = { expandedId = if (expanded) null else item.id },
+                                    onUsed = {
+                                        expandedId = null
+                                        onConsume(item.id)
+                                    },
+                                    onToss = {
+                                        expandedId = null
+                                        onConsume(item.id)
+                                    },
+                                    onRestock = {
+                                        expandedId = null
+                                        onRestock(item.id)
+                                    },
+                                    onNudge = {
+                                        expandedId = null
+                                        onNudge(item.name)
+                                    },
+                                    onEdit = {
+                                        editFor = item
+                                        sheetOpen = true
+                                        expandedId = null
+                                    },
+                                    swipeLeft = state.settings.swipe.fridgeLeft,
+                                    swipeRight = state.settings.swipe.fridgeRight
+                                )
+                            }
                         }
                     }
                 }
@@ -202,16 +212,31 @@ fun FridgeRow(
     onToss: () -> Unit,
     onRestock: () -> Unit,
     onNudge: () -> Unit,
-    onEdit: () -> Unit
+    onEdit: () -> Unit,
+    swipeLeft: String,
+    swipeRight: String
 ) {
-    val urgencyColor = when {
-        days <= 1 -> ToolboxTheme.danger
-        days <= 3 -> ToolboxTheme.warn
-        else -> ToolboxTheme.ok
+    val urgencyColor = urgencyColor(days, ToolboxTheme.danger, ToolboxTheme.warn, ToolboxTheme.ok)
+
+    val ok = ToolboxTheme.ok
+    val accent = ToolboxTheme.activePalette.primary
+    val warn = ToolboxTheme.warn
+
+    fun actionFor(key: String): SwipeAction? = when (key) {
+        "consume" -> SwipeAction("✓", ok, onUsed)
+        "restock" -> SwipeAction("🛒", accent, onRestock)
+        "nudge" -> SwipeAction("🔔", warn, onNudge)
+        "edit" -> SwipeAction("✏️", accent, onEdit)
+        else -> null
     }
 
     val isFreezer = item.location.lowercase() == "freezer"
 
+    SwipeableRow(
+        leftAction = actionFor(swipeLeft),
+        rightAction = actionFor(swipeRight),
+        modifier = Modifier.clip(RoundedCornerShape(14.dp))
+    ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -346,6 +371,7 @@ fun FridgeRow(
             }
         }
     }
+    } // end SwipeableRow
 }
 
 @Composable
@@ -363,7 +389,7 @@ fun FridgeForm(
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Field(label = "Item") {
-            TextInput(value = name, onChange = { name = it }, placeholder = "Milk, oat")
+            TextInput(value = name, onChange = { name = it }, placeholder = "Milk, oat", autoFocus = true)
         }
 
         Field(label = "Quantity") {
@@ -371,7 +397,7 @@ fun FridgeForm(
         }
 
         Field(label = "Best before") {
-            TextInput(value = expiry, onChange = { expiry = it }, placeholder = "YYYY-MM-DD")
+            DateField(value = expiry, onChange = { expiry = it }, modifier = Modifier.fillMaxWidth())
         }
 
         Field(label = "Where") {

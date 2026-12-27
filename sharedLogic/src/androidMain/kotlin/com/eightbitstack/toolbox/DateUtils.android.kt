@@ -35,8 +35,7 @@ actual object DateUtils {
         return System.currentTimeMillis()
     }
 
-    actual fun isTodayWeekend(): Boolean {
-        val day = LocalDate.now().dayOfWeek
-        return day == java.time.DayOfWeek.SATURDAY || day == java.time.DayOfWeek.SUNDAY
-    }
+    actual fun todayDayOfWeek(): Int = LocalDate.now().dayOfWeek.value // ISO: Mon=1..Sun=7
+
+    actual fun todayDayOfMonth(): Int = LocalDate.now().dayOfMonth
 }

@@ -270,11 +270,7 @@ fun HomeScreen(
                                     .border(1.dp, ToolboxTheme.line, RoundedCornerShape(10.dp))
                             ) {
                                 // Left urgency accent block
-                                val urgencyColor = when {
-                                    days <= 1 -> ToolboxTheme.danger
-                                    days <= 3 -> ToolboxTheme.warn
-                                    else -> ToolboxTheme.ok
-                                }
+                                val urgencyColor = urgencyColor(days, ToolboxTheme.danger, ToolboxTheme.warn, ToolboxTheme.ok)
                                 Box(
                                     modifier = Modifier
                                         .width(5.dp)

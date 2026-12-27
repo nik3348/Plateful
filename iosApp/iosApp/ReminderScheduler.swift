@@ -88,11 +88,25 @@ enum ReminderScheduler {
         case "daily":
             return [request(base, content, UNCalendarNotificationTrigger(dateMatching: comps(), repeats: true))]
         case "weekly":
-            let weekday = cal.component(.weekday, from: now)
+            // anchorDay is ISO (Mon = 1 … Sun = 7); Calendar uses Sun = 1 … Sat = 7.
+            let weekday = r.anchorDay > 0 ? Int(r.anchorDay) % 7 + 1 : cal.component(.weekday, from: now)
             return [request(base, content, UNCalendarNotificationTrigger(dateMatching: comps(weekday: weekday), repeats: true))]
         case "monthly":
-            let day = cal.component(.day, from: now)
-            return [request(base, content, UNCalendarNotificationTrigger(dateMatching: comps(day: day), repeats: true))]
+            let day = r.anchorDay > 0 ? Int(r.anchorDay) : cal.component(.day, from: now)
+            if day <= 28 {
+                return [request(base, content, UNCalendarNotificationTrigger(dateMatching: comps(day: day), repeats: true))]
+            }
+            // A day-31 trigger skips short months, so use one yearly trigger per month on its last valid day.
+            // shortcut: 12 of iOS's 64 pending notifications each, rework if someone has 5+ month-end reminders
+            guard let thisMonth = cal.dateInterval(of: .month, for: now)?.start else { return [] }
+            return (0..<12).compactMap { offset in
+                guard let month = cal.date(byAdding: .month, value: offset, to: thisMonth),
+                      let days = cal.range(of: .day, in: .month, for: month)?.count else { return nil }
+                let m = cal.component(.month, from: month)
+                var c = comps(day: min(day, days))
+                c.month = m
+                return request("\(base).m\(m)", content, UNCalendarNotificationTrigger(dateMatching: c, repeats: true))
+            }
         case "weekdays":
             // Gregorian weekday: 1 = Sunday … 7 = Saturday, so Mon–Fri = 2…6.
             return (2...6).map { wd in

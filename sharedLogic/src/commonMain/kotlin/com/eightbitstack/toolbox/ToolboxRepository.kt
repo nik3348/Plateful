@@ -46,6 +46,11 @@ class ToolboxRepository(private val storage: StorageProvider = KeyValueStorage()
         state = state.copy(doneIds = newDone)
     }
 
+    /** Puts back a state taken just before a delete, for Undo. */
+    fun restore(previous: ToolboxState) {
+        state = previous
+    }
+
     fun setOn(id: String, on: Boolean) {
         val newReminders = state.reminders.map {
             if (it.id == id) it.copy(on = on) else it
@@ -72,16 +77,36 @@ class ToolboxRepository(private val storage: StorageProvider = KeyValueStorage()
 
     fun updateReminder(id: String, title: String, time: String, repeat: String, mode: String) {
         val newReminders = state.reminders.map {
-            if (it.id == id) it.copy(title = title, time = time, repeat = repeat, mode = mode) else it
+            if (it.id != id) return@map it
+            val edited = it.copy(title = title, time = time, repeat = repeat, mode = mode)
+            // Keep the day it repeats on unless the repeat itself changed
+            if (it.repeat == repeat) return@map edited
+            val anchor = anchorDayFor(repeat)
+            edited.copy(anchorDay = anchor, dueToday = repeat.isEmpty() || isDueToday(repeat, anchor))
         }
         state = state.copy(reminders = newReminders)
     }
 
     fun addReminder(title: String, time: String, repeat: String, mode: String) {
         val id = "r_" + getUniqueId()
-        val reminder = Reminder(id, title, time, repeat, mode, dueToday = true, on = true)
+        val anchor = anchorDayFor(repeat)
+        val reminder = Reminder(id, title, time, repeat, mode, dueToday = true, on = true, anchorDay = anchor)
         state = state.copy(reminders = state.reminders + reminder)
     }
+
+    private fun anchorDayFor(repeat: String): Int = when (repeat) {
+        "weekly" -> DateUtils.todayDayOfWeek()
+        "monthly" -> DateUtils.todayDayOfMonth()
+        else -> -1
+    }
+
+    private fun isDueToday(repeat: String, anchorDay: Int): Boolean = isRepeatDueOn(
+        repeat,
+        anchorDay,
+        dayOfWeek = DateUtils.todayDayOfWeek(),
+        dayOfMonth = DateUtils.todayDayOfMonth(),
+        daysInMonth = daysInMonth(DateUtils.getTodayPlusDays(0))
+    )
 
     fun consumeFridge(id: String) {
         val newFridge = state.fridge.filter { it.id != id }
@@ -124,15 +149,34 @@ class ToolboxRepository(private val storage: StorageProvider = KeyValueStorage()
 
     fun updateShoppingItem(id: String, name: String, qty: String) {
         val newList = state.shoppingList.map {
-            if (it.id == id) it.copy(name = name, qty = qty) else it
+            if (it.id == id) it.copy(name = name, qty = qty.ifBlank { "1" }) else it
         }
         state = state.copy(shoppingList = newList)
     }
 
+    /** Adds an item, or tops up the quantity if it is already on the list unchecked. */
     fun addShoppingItem(name: String, qty: String) {
+        val key = name.trim().lowercase()
+        val existing = state.shoppingList.firstOrNull { !it.checked && it.name.trim().lowercase() == key }
+        if (existing != null) {
+            updateShoppingItem(existing.id, existing.name, combineQuantities(existing.qty, qty))
+            return
+        }
         val id = "s_" + getUniqueId()
-        val item = ShoppingListItem(id, name, qty, checked = false)
+        val item = ShoppingListItem(id, name, qty.ifBlank { "1" }, checked = false)
         state = state.copy(shoppingList = state.shoppingList + item)
+    }
+
+    /** Sums whole numbers; quantities are free text, so anything else is joined. */
+    private fun combineQuantities(a: String, b: String): String {
+        val x = a.trim().toIntOrNull()
+        val y = b.trim().toIntOrNull()
+        return when {
+            x != null && y != null -> (x + y).toString()
+            b.isBlank() -> a
+            a.isBlank() -> b.trim()
+            else -> "${a.trim()} + ${b.trim()}"
+        }
     }
 
     fun clearCheckedShoppingItems() {
@@ -245,6 +289,10 @@ class ToolboxRepository(private val storage: StorageProvider = KeyValueStorage()
         state = state.copy(settings = state.settings.copy(expiryNotificationsOn = on))
     }
 
+    fun setSwipeSettings(swipe: SwipeSettings) {
+        state = state.copy(settings = state.settings.copy(swipe = swipe))
+    }
+
     fun reset() {
         // Resets demo data but keeps the user's appearance settings
         state = getSeedState().copy(settings = state.settings)
@@ -253,20 +301,17 @@ class ToolboxRepository(private val storage: StorageProvider = KeyValueStorage()
     /** Reconciles per-day reminder state with the calendar. Call on app open.
      *  Once the date changes: clears the "done" checkmarks of repeating reminders
      *  (they recur) while leaving one-shot completions intact, and recomputes the
-     *  deterministic repeats' due-today flag (daily every day, weekdays Mon–Fri).
+     *  repeats' due-today flag (daily, weekdays Mon–Fri, weekly/monthly by anchor day).
      *  No-op if it already ran today. */
     fun rolloverIfNeeded() {
         val today = DateUtils.getTodayPlusDays(0)
         if (state.lastRolloverDate == today) return
 
-        val weekend = DateUtils.isTodayWeekend()
         val newReminders = state.reminders.map { r ->
-            val due = when (r.repeat) {
-                "daily" -> true
-                "weekdays" -> !weekend
-                else -> r.dueToday // weekly/monthly anchors and one-shots are left as-is
-            }
-            if (due == r.dueToday) r else r.copy(dueToday = due)
+            if (r.repeat.isEmpty()) return@map r // one-shots left as-is
+            // Reminders saved before anchors existed never stored their day; start from today
+            val anchor = if (r.anchorDay > 0) r.anchorDay else anchorDayFor(r.repeat)
+            r.copy(anchorDay = anchor, dueToday = isDueToday(r.repeat, anchor))
         }
         val repeatingIds = state.reminders.filter { it.repeat.isNotEmpty() }.map { it.id }.toSet()
         val newDone = state.doneIds.filter { !repeatingIds.contains(it) }
@@ -298,9 +343,8 @@ class ToolboxRepository(private val storage: StorageProvider = KeyValueStorage()
 
     private fun getUniqueId(): String {
         val allowedChars = ('A'..'Z') + ('a'..'z') + ('0'..'9')
-        return (1..6)
-            .map { allowedChars.random() }
-            .joinToString("")
+        val suffix = (1..4).map { allowedChars.random() }.joinToString("")
+        return DateUtils.epochMillis().toString(36) + suffix
     }
 
     // A small, realistic starter set shown on first launch and after a reset.
@@ -368,6 +412,12 @@ class ToolboxRepository(private val storage: StorageProvider = KeyValueStorage()
         sb.append("FLOURISHES=").append(s.settings.showFlourishes).append("\n")
         sb.append("PATTERN=").append(escape(s.settings.backgroundPattern)).append("\n")
         sb.append("EXPIRYNOTIFS=").append(s.settings.expiryNotificationsOn).append("\n")
+        sb.append("SWIPE_SL=").append(escape(s.settings.swipe.shoppingLeft)).append("\n")
+        sb.append("SWIPE_SR=").append(escape(s.settings.swipe.shoppingRight)).append("\n")
+        sb.append("SWIPE_FL=").append(escape(s.settings.swipe.fridgeLeft)).append("\n")
+        sb.append("SWIPE_FR=").append(escape(s.settings.swipe.fridgeRight)).append("\n")
+        sb.append("SWIPE_RL=").append(escape(s.settings.swipe.remindersLeft)).append("\n")
+        sb.append("SWIPE_RR=").append(escape(s.settings.swipe.remindersRight)).append("\n")
         sb.append("UPDATEDAT=").append(s.updatedAt).append("\n")
         sb.append("ROLLOVER=").append(escape(s.lastRolloverDate)).append("\n")
         sb.append("[REMINDERS]\n")
@@ -378,7 +428,8 @@ class ToolboxRepository(private val storage: StorageProvider = KeyValueStorage()
               .append(escape(r.repeat)).append("|")
               .append(escape(r.mode)).append("|")
               .append(r.dueToday).append("|")
-              .append(r.on).append("\n")
+              .append(r.on).append("|")
+              .append(r.anchorDay).append("\n")
         }
         sb.append("[FRIDGE]\n")
         for (f in s.fridge) {
@@ -421,6 +472,7 @@ class ToolboxRepository(private val storage: StorageProvider = KeyValueStorage()
         var quietHoursOn = true
         var doneIds = listOf<String>()
         var settings = AppSettings()
+        var swipe = SwipeSettings()
         var updatedAt = 0L
         var lastRolloverDate = ""
         val reminders = mutableListOf<Reminder>()
@@ -454,6 +506,18 @@ class ToolboxRepository(private val storage: StorageProvider = KeyValueStorage()
                     settings = settings.copy(backgroundPattern = unescape(trimmed.substringAfter("PATTERN=")))
                 } else if (trimmed.startsWith("EXPIRYNOTIFS=")) {
                     settings = settings.copy(expiryNotificationsOn = trimmed.substringAfter("EXPIRYNOTIFS=").toBoolean())
+                } else if (trimmed.startsWith("SWIPE_SL=")) {
+                    swipe = swipe.copy(shoppingLeft = unescape(trimmed.substringAfter("SWIPE_SL=")))
+                } else if (trimmed.startsWith("SWIPE_SR=")) {
+                    swipe = swipe.copy(shoppingRight = unescape(trimmed.substringAfter("SWIPE_SR=")))
+                } else if (trimmed.startsWith("SWIPE_FL=")) {
+                    swipe = swipe.copy(fridgeLeft = unescape(trimmed.substringAfter("SWIPE_FL=")))
+                } else if (trimmed.startsWith("SWIPE_FR=")) {
+                    swipe = swipe.copy(fridgeRight = unescape(trimmed.substringAfter("SWIPE_FR=")))
+                } else if (trimmed.startsWith("SWIPE_RL=")) {
+                    swipe = swipe.copy(remindersLeft = unescape(trimmed.substringAfter("SWIPE_RL=")))
+                } else if (trimmed.startsWith("SWIPE_RR=")) {
+                    swipe = swipe.copy(remindersRight = unescape(trimmed.substringAfter("SWIPE_RR=")))
                 } else if (trimmed.startsWith("UPDATEDAT=")) {
                     updatedAt = trimmed.substringAfter("UPDATEDAT=").toLongOrNull() ?: 0L
                 } else if (trimmed.startsWith("ROLLOVER=")) {
@@ -470,7 +534,8 @@ class ToolboxRepository(private val storage: StorageProvider = KeyValueStorage()
                             repeat = unescape(parts[3]),
                             mode = unescape(parts[4]),
                             dueToday = parts[5].toBoolean(),
-                            on = parts[6].toBoolean()
+                            on = parts[6].toBoolean(),
+                            anchorDay = parts.getOrNull(7)?.toIntOrNull() ?: -1
                         )
                     )
                 }
@@ -538,6 +603,6 @@ class ToolboxRepository(private val storage: StorageProvider = KeyValueStorage()
                 }
             }
         }
-        return ToolboxState(quietHoursOn, reminders, doneIds, fridge, shoppingList, recipes, mealPlan, settings, updatedAt, lastRolloverDate)
+        return ToolboxState(quietHoursOn, reminders, doneIds, fridge, shoppingList, recipes, mealPlan, settings.copy(swipe = swipe), updatedAt, lastRolloverDate)
     }
 }

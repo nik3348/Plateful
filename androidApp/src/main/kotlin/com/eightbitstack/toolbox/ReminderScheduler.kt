@@ -30,7 +30,7 @@ object ReminderScheduler {
     }
 
     fun schedule(context: Context, reminder: Reminder) {
-        val at = nextTriggerMillis(reminder.time, reminder.repeat, System.currentTimeMillis()) ?: return
+        val at = nextTriggerMillis(reminder.time, reminder.repeat, System.currentTimeMillis(), reminder.anchorDay) ?: return
         val pi = pendingIntent(context, reminder.id, reminder)
         val am = alarmManager(context)
         if (am.canScheduleExactAlarms()) {
@@ -55,6 +55,7 @@ object ReminderScheduler {
                 putExtra("time", reminder.time)
                 putExtra("repeat", reminder.repeat)
                 putExtra("mode", reminder.mode)
+                putExtra("anchorDay", reminder.anchorDay)
             }
         }
         return PendingIntent.getBroadcast(
@@ -65,9 +66,10 @@ object ReminderScheduler {
         )
     }
 
-    /** Next occurrence of HH:MM after [nowMillis]. Weekly anchors to the same
-     *  weekday as now, monthly to the same day of month, weekdays skips weekends. */
-    fun nextTriggerMillis(time: String, repeat: String, nowMillis: Long): Long? {
+    /** Next occurrence of HH:MM after [nowMillis]. Weekly and monthly fire on
+     *  [anchorDay] (ISO weekday / day of month, clamped to short months), or count
+     *  from now when it is unset. Weekdays skips weekends. */
+    fun nextTriggerMillis(time: String, repeat: String, nowMillis: Long, anchorDay: Int = -1): Long? {
         val parts = time.split(":")
         val hour = parts.getOrNull(0)?.toIntOrNull() ?: return null
         val minute = parts.getOrNull(1)?.toIntOrNull() ?: return null
@@ -84,9 +86,17 @@ object ReminderScheduler {
 
         when (repeat) {
             "monthly" -> {
-                if (cal.timeInMillis <= nowMillis) cal.add(Calendar.MONTH, 1)
+                if (anchorDay > 0) cal.setDayClamped(anchorDay)
+                if (cal.timeInMillis <= nowMillis) {
+                    cal.add(Calendar.MONTH, 1)
+                    if (anchorDay > 0) cal.setDayClamped(anchorDay)
+                }
             }
             "weekly" -> {
+                if (anchorDay > 0) {
+                    val today = (cal.get(Calendar.DAY_OF_WEEK) + 5) % 7 + 1 // Sun=1..Sat=7 -> Mon=1..Sun=7
+                    cal.add(Calendar.DAY_OF_YEAR, (anchorDay - today + 7) % 7)
+                }
                 if (cal.timeInMillis <= nowMillis) cal.add(Calendar.DAY_OF_YEAR, 7)
             }
             "weekdays" -> {
@@ -103,4 +113,7 @@ object ReminderScheduler {
         }
         return cal.timeInMillis
     }
+
+    private fun Calendar.setDayClamped(day: Int) =
+        set(Calendar.DAY_OF_MONTH, minOf(day, getActualMaximum(Calendar.DAY_OF_MONTH)))
 }

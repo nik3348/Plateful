@@ -12,6 +12,7 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
         val time = intent.getStringExtra("time") ?: ""
         val repeat = intent.getStringExtra("repeat") ?: ""
         val mode = intent.getStringExtra("mode") ?: "banner"
+        val anchorDay = intent.getIntExtra("anchorDay", -1)
 
         // Quiet hours (10 PM – 7 AM): reminders are held silently until morning
         AndroidContext.applicationContext = context.applicationContext
@@ -28,7 +29,7 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
         if (repeat.isNotEmpty()) {
             ReminderScheduler.schedule(
                 context,
-                Reminder(id, title, time, repeat, mode, dueToday = true, on = true)
+                Reminder(id, title, time, repeat, mode, dueToday = true, on = true, anchorDay = anchorDay)
             )
         }
     }

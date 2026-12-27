@@ -217,23 +217,27 @@ fun RemindersScreen(
                         }
                     } else {
                         visible.forEach { r ->
-                            val expanded = expandedId == r.id
-                            ReminderCard(
-                                r = r,
-                                expanded = expanded,
-                                onToggle = { onSetOn(r.id, it) },
-                                onExpand = { expandedId = if (expanded) null else r.id },
-                                onSetMode = { onSetMode(r.id, it) },
-                                onDelete = {
-                                    expandedId = null
-                                    onDelete(r.id)
-                                },
-                                onEditDetails = {
-                                    editFor = r
-                                    sheetOpen = true
-                                    expandedId = null
-                                }
-                            )
+                            key(r.id) {
+                                val expanded = expandedId == r.id
+                                ReminderCard(
+                                    r = r,
+                                    expanded = expanded,
+                                    onToggle = { onSetOn(r.id, it) },
+                                    onExpand = { expandedId = if (expanded) null else r.id },
+                                    onSetMode = { onSetMode(r.id, it) },
+                                    onDelete = {
+                                        expandedId = null
+                                        onDelete(r.id)
+                                    },
+                                    onEditDetails = {
+                                        editFor = r
+                                        sheetOpen = true
+                                        expandedId = null
+                                    },
+                                    swipeLeft = state.settings.swipe.remindersLeft,
+                                    swipeRight = state.settings.swipe.remindersRight
+                                )
+                            }
                         }
                     }
                 }
@@ -284,14 +288,32 @@ fun ReminderCard(
     onExpand: () -> Unit,
     onSetMode: (String) -> Unit,
     onDelete: () -> Unit,
-    onEditDetails: () -> Unit
+    onEditDetails: () -> Unit,
+    swipeLeft: String,
+    swipeRight: String
 ) {
+    val danger = ToolboxTheme.danger
+    val ok = ToolboxTheme.ok
+    val accent = ToolboxTheme.activePalette.primary
+
+    fun actionFor(key: String): SwipeAction? = when (key) {
+        "delete" -> SwipeAction("🗑", danger, onDelete)
+        "toggle" -> SwipeAction(if (r.on) "🔕" else "🔔", ok) { onToggle(!r.on) }
+        "edit" -> SwipeAction("✏️", accent, onEditDetails)
+        else -> null
+    }
+
     val scheduleStr = if (r.repeat.isNotEmpty()) {
         "${format12hTime(r.time)} · ${r.repeat}"
     } else {
         "${format12hTime(r.time)} · ${if (r.dueToday) "today" else "once"}"
     }
 
+    SwipeableRow(
+        leftAction = actionFor(swipeLeft),
+        rightAction = actionFor(swipeRight),
+        modifier = Modifier.clip(RoundedCornerShape(16.dp))
+    ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -429,6 +451,7 @@ fun ReminderCard(
             }
         }
     }
+    } // end SwipeableRow
 }
 
 @Composable
@@ -446,16 +469,11 @@ fun ReminderForm(
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Field(label = "What") {
-            TextInput(value = title, onChange = { title = it }, placeholder = "Water plants")
+            TextInput(value = title, onChange = { title = it }, placeholder = "Water plants", autoFocus = true)
         }
 
         Field(label = "Time") {
-            // Draw a basic text input for time (HH:MM format)
-            TextInput(
-                value = time,
-                onChange = { if (it.length <= 5) time = it },
-                placeholder = "09:00"
-            )
+            TimeField(value = time, onChange = { time = it }, modifier = Modifier.fillMaxWidth())
         }
 
         Field(label = "Repeat") {

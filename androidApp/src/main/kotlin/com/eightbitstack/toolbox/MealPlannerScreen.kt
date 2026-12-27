@@ -23,6 +23,7 @@ val MEAL_SLOTS = listOf("breakfast" to "Breakfast", "lunch" to "Lunch", "dinner"
 @Composable
 fun MealPlannerScreen(
     state: ToolboxState,
+    onBack: () -> Unit,
     onSetMealSlot: (date: String, slot: String, recipeId: String) -> Unit,
     onClearMealSlot: (date: String, slot: String) -> Unit,
     onSendWeekToShopping: () -> Unit
@@ -54,6 +55,13 @@ fun MealPlannerScreen(
                         verticalAlignment = Alignment.Bottom
                     ) {
                         Column {
+                            ChunkyButton(
+                                onClick = onBack,
+                                text = "← Back",
+                                variant = "ghost",
+                                size = "sm"
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
                             Kicker(text = "Next 7 days", color = ToolboxTheme.activePalette.primary)
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(

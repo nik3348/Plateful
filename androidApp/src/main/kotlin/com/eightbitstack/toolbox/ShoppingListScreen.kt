@@ -130,31 +130,35 @@ fun ShoppingListScreen(
                         ) {
                             Column {
                                 items.forEachIndexed { index, item ->
-                                    val expanded = expandedId == item.id
-                                    val isLast = index == items.lastIndex
-                                    ShoppingItemRow(
-                                        item = item,
-                                        expanded = expanded,
-                                        isLast = isLast,
-                                        onExpand = { expandedId = if (expanded) null else item.id },
-                                        onToggle = {
-                                            onToggleItem(item.id)
-                                        },
-                                        onEdit = {
-                                            editFor = item
-                                            editSheetOpen = true
-                                            expandedId = null
-                                        },
-                                        onDelete = {
-                                            onDeleteItem(item.id)
-                                            expandedId = null
-                                        },
-                                        onSendToFridge = {
-                                            fridgeFor = item
-                                            fridgeSheetOpen = true
-                                            expandedId = null
-                                        }
-                                    )
+                                    key(item.id) {
+                                        val expanded = expandedId == item.id
+                                        val isLast = index == items.lastIndex
+                                        ShoppingItemRow(
+                                            item = item,
+                                            expanded = expanded,
+                                            isLast = isLast,
+                                            onExpand = { expandedId = if (expanded) null else item.id },
+                                            onToggle = {
+                                                onToggleItem(item.id)
+                                            },
+                                            onEdit = {
+                                                editFor = item
+                                                editSheetOpen = true
+                                                expandedId = null
+                                            },
+                                            onDelete = {
+                                                onDeleteItem(item.id)
+                                                expandedId = null
+                                            },
+                                            onSendToFridge = {
+                                                fridgeFor = item
+                                                fridgeSheetOpen = true
+                                                expandedId = null
+                                            },
+                                            swipeLeft = state.settings.swipe.shoppingLeft,
+                                            swipeRight = state.settings.swipe.shoppingRight
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -251,8 +255,25 @@ fun ShoppingItemRow(
     onToggle: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
-    onSendToFridge: () -> Unit
+    onSendToFridge: () -> Unit,
+    swipeLeft: String,
+    swipeRight: String
 ) {
+    val danger = ToolboxTheme.danger
+    val ok = ToolboxTheme.ok
+    val accent = ToolboxTheme.activePalette.primary
+
+    fun actionFor(key: String): SwipeAction? = when (key) {
+        "delete" -> SwipeAction("🗑", danger, onDelete)
+        "check" -> SwipeAction(if (item.checked) "↩" else "✓", ok, onToggle)
+        "edit" -> SwipeAction("✏️", accent, onEdit)
+        else -> null
+    }
+
+    SwipeableRow(
+        leftAction = actionFor(swipeLeft),
+        rightAction = actionFor(swipeRight)
+    ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
@@ -354,6 +375,7 @@ fun ShoppingItemRow(
             HorizontalDivider(color = ToolboxTheme.line, thickness = 1.dp)
         }
     }
+    } // end SwipeableRow
 }
 
 @Composable
@@ -373,7 +395,8 @@ fun ShoppingItemForm(
                 value = name,
                 onChange = { name = it },
                 placeholder = "Oat milk",
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                autoFocus = true
             )
         }
 
@@ -383,7 +406,7 @@ fun ShoppingItemForm(
                 onChange = { qty = it },
                 placeholder = "2 cartons",
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { if (canSave) onSave(name, qty.ifEmpty { "1" }) })
+                keyboardActions = KeyboardActions(onDone = { if (canSave) onSave(name, qty) })
             )
         }
 
@@ -391,7 +414,7 @@ fun ShoppingItemForm(
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             ChunkyButton(onClick = onCancel, text = "Cancel", variant = "outline", modifier = Modifier.weight(1f))
             ChunkyButton(
-                onClick = { onSave(name, qty.ifEmpty { "1" }) },
+                onClick = { onSave(name, qty) },
                 text = "Save",
                 modifier = Modifier.weight(1f),
                 enabled = canSave
@@ -434,13 +457,7 @@ fun SendToFridgeForm(
         Spacer(modifier = Modifier.height(14.dp))
 
         Field(label = "Best before") {
-            TextInput(
-                value = expiry,
-                onChange = { expiry = it },
-                placeholder = "YYYY-MM-DD",
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { onSave(location, expiry) })
-            )
+            DateField(value = expiry, onChange = { expiry = it }, modifier = Modifier.fillMaxWidth())
         }
 
         Field(label = "Where") {

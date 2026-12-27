@@ -8,5 +8,8 @@ expect object DateUtils {
     fun getTodayFormatted(): String
     fun getCurrentHour(): Int
     fun epochMillis(): Long
-    fun isTodayWeekend(): Boolean
+    /** Returns today's day-of-week as Mon=1 … Sun=7 (ISO). */
+    fun todayDayOfWeek(): Int
+    /** Returns today's day-of-month (1–31). */
+    fun todayDayOfMonth(): Int
 }

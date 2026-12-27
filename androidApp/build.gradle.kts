@@ -26,6 +26,9 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtimeCompose)
 
     debugImplementation(libs.compose.uiTooling)
+
+    testImplementation(libs.kotlin.testJunit)
+    testImplementation(libs.junit)
 }
 
 android {

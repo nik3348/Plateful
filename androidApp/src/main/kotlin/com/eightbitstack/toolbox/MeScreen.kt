@@ -5,7 +5,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -30,7 +33,9 @@ fun MeScreen(
     darkMode: Boolean,
     onDarkModeChange: (Boolean) -> Unit,
     expiryNotifications: Boolean,
-    onExpiryNotificationsChange: (Boolean) -> Unit
+    onExpiryNotificationsChange: (Boolean) -> Unit,
+    swipe: SwipeSettings = SwipeSettings(),
+    onSwipeChange: (SwipeSettings) -> Unit = {}
 ) {
     var showResetFeedback by remember { mutableStateOf(false) }
     var resetClickCount by remember { mutableStateOf(0) }
@@ -203,26 +208,47 @@ fun MeScreen(
             }
         }
 
-        // Future tools hint
+        // Swipe actions settings
         item {
             Column(modifier = Modifier.fillMaxWidth()) {
-                Kicker(text = "Future tools", color = ToolboxTheme.inkMute)
+                Kicker(text = "Swipe actions", color = ToolboxTheme.inkMute)
                 Spacer(modifier = Modifier.height(8.dp))
                 Card {
-                    Text(
-                        text = "Notes, timers, and a quick scratchpad land here next. Tell me which to prioritise.",
-                        fontSize = 13.sp,
-                        color = ToolboxTheme.inkSoft,
-                        lineHeight = 20.sp,
-                        modifier = Modifier.padding(14.dp)
-                    )
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        SwipeScreenConfig(
+                            title = "Shopping list",
+                            leftValue = swipe.shoppingLeft,
+                            rightValue = swipe.shoppingRight,
+                            options = listOf("delete" to "Delete", "check" to "Check", "edit" to "Edit", "none" to "None"),
+                            onLeftChange = { onSwipeChange(swipe.copy(shoppingLeft = it)) },
+                            onRightChange = { onSwipeChange(swipe.copy(shoppingRight = it)) }
+                        )
+                        HorizontalRule()
+                        SwipeScreenConfig(
+                            title = "Fridge",
+                            leftValue = swipe.fridgeLeft,
+                            rightValue = swipe.fridgeRight,
+                            options = listOf("consume" to "Used", "restock" to "Restock", "nudge" to "Nudge", "edit" to "Edit", "none" to "None"),
+                            onLeftChange = { onSwipeChange(swipe.copy(fridgeLeft = it)) },
+                            onRightChange = { onSwipeChange(swipe.copy(fridgeRight = it)) }
+                        )
+                        HorizontalRule()
+                        SwipeScreenConfig(
+                            title = "Reminders",
+                            leftValue = swipe.remindersLeft,
+                            rightValue = swipe.remindersRight,
+                            options = listOf("delete" to "Delete", "toggle" to "On/off", "edit" to "Edit", "none" to "None"),
+                            onLeftChange = { onSwipeChange(swipe.copy(remindersLeft = it)) },
+                            onRightChange = { onSwipeChange(swipe.copy(remindersRight = it)) }
+                        )
+                    }
                 }
             }
         }
 
-        // Reset button
+        // Reset button (bottom padding)
+        item { Spacer(modifier = Modifier.height(6.dp)) }
         item {
-            Spacer(modifier = Modifier.height(6.dp))
             ChunkyButton(
                 onClick = {
                     onReset()
@@ -234,6 +260,66 @@ fun MeScreen(
                 size = "sm",
                 pressed = showResetFeedback
             )
+        }
+    }
+}
+
+@Composable
+private fun HorizontalRule() {
+    HorizontalDivider(color = ToolboxTheme.line, thickness = 1.dp)
+}
+
+@Composable
+private fun SwipeScreenConfig(
+    title: String,
+    leftValue: String,
+    rightValue: String,
+    options: List<Pair<String, String>>,
+    onLeftChange: (String) -> Unit,
+    onRightChange: (String) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = title,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            color = ToolboxTheme.ink
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "←  Left",
+                fontFamily = ToolboxTheme.mono,
+                fontSize = 11.sp,
+                color = ToolboxTheme.inkMute,
+                modifier = Modifier.width(56.dp)
+            )
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                items(options) { (key, label) ->
+                    FilterChip(
+                        active = leftValue == key,
+                        onClick = { onLeftChange(key) },
+                        text = label
+                    )
+                }
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "→  Right",
+                fontFamily = ToolboxTheme.mono,
+                fontSize = 11.sp,
+                color = ToolboxTheme.inkMute,
+                modifier = Modifier.width(56.dp)
+            )
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                items(options) { (key, label) ->
+                    FilterChip(
+                        active = rightValue == key,
+                        onClick = { onRightChange(key) },
+                        text = label
+                    )
+                }
+            }
         }
     }
 }

@@ -7,7 +7,8 @@ data class Reminder(
     val repeat: String, // "", "daily", "weekdays", "weekly", "monthly"
     val mode: String, // "banner", "badge", "buzz", "silent"
     val dueToday: Boolean,
-    val on: Boolean
+    val on: Boolean,
+    val anchorDay: Int = -1 // ISO day-of-week (1=Mon..7=Sun) for weekly; day-of-month (1-31) for monthly; -1 = unset
 )
 
 data class FridgeItem(
@@ -67,12 +68,46 @@ fun weekdayShort(date: String): String {
     return listOf("Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri")[h]
 }
 
+/** Whether a repeating reminder falls on the given day. Monthly anchors past the
+ *  end of a short month fall on its last day. */
+fun isRepeatDueOn(repeat: String, anchorDay: Int, dayOfWeek: Int, dayOfMonth: Int, daysInMonth: Int): Boolean = when (repeat) {
+    "daily" -> true
+    "weekdays" -> dayOfWeek <= 5
+    "weekly" -> anchorDay == dayOfWeek
+    "monthly" -> anchorDay > 0 && dayOfMonth == minOf(anchorDay, daysInMonth)
+    else -> false
+}
+
+/** Number of days in the month of a YYYY-MM-DD date. */
+fun daysInMonth(date: String): Int {
+    val parts = date.split("-")
+    val year = parts.getOrNull(0)?.toIntOrNull() ?: return 31
+    return when (parts.getOrNull(1)?.toIntOrNull()) {
+        2 -> if (year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)) 29 else 28
+        4, 6, 9, 11 -> 30
+        else -> 31
+    }
+}
+
+data class SwipeSettings(
+    // Shopping list swipe actions: "delete", "check", "edit", "none"
+    val shoppingLeft: String = "edit",
+    val shoppingRight: String = "check",
+    // Fridge swipe actions: "consume", "restock", "nudge", "edit", "none"
+    val fridgeLeft: String = "edit",
+    val fridgeRight: String = "restock",
+    // Reminders swipe actions: "delete", "toggle", "edit", "none"
+    val remindersLeft: String = "edit",
+    val remindersRight: String = "toggle"
+)
+
 data class AppSettings(
     val accent: String = "indigo",
     val darkMode: Boolean = false,
     val showFlourishes: Boolean = true,
     val backgroundPattern: String = "grid",
-    val expiryNotificationsOn: Boolean = true
+    val expiryNotificationsOn: Boolean = true,
+    val swipe: SwipeSettings = SwipeSettings()
 )
 
 data class ToolboxState(

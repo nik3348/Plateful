@@ -50,10 +50,15 @@ actual object DateUtils {
         return (NSDate().timeIntervalSince1970 * 1000.0).toLong()
     }
 
-    actual fun isTodayWeekend(): Boolean {
+    actual fun todayDayOfWeek(): Int {
         val calendar = NSCalendar.currentCalendar
-        // NSCalendar weekday: 1 = Sunday … 7 = Saturday
-        val weekday = calendar.components(NSCalendarUnitWeekday, NSDate()).weekday
-        return weekday == 1L || weekday == 7L
+        // NSCalendar: Sun=1..Sat=7 → convert to ISO Mon=1..Sun=7
+        val nsWeekday = calendar.components(NSCalendarUnitWeekday, NSDate()).weekday.toInt()
+        return if (nsWeekday == 1) 7 else nsWeekday - 1
+    }
+
+    actual fun todayDayOfMonth(): Int {
+        val calendar = NSCalendar.currentCalendar
+        return calendar.components(NSCalendarUnitDay, NSDate()).day.toInt()
     }
 }

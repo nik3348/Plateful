@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun RecipesScreen(
     state: ToolboxState,
+    onBack: () -> Unit,
     onSaveRecipe: (id: String?, name: String, ingredients: List<RecipeIngredient>, steps: List<String>) -> Unit,
     onDeleteRecipe: (String) -> Unit,
     onSendToShoppingList: (String) -> Unit,
@@ -49,6 +50,13 @@ fun RecipesScreen(
             // Header
             item {
                 Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+                    ChunkyButton(
+                        onClick = onBack,
+                        text = "← Back",
+                        variant = "ghost",
+                        size = "sm"
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
                     Kicker(
                         text = "${recipes.size} saved",
                         color = ToolboxTheme.activePalette.primary
@@ -423,7 +431,8 @@ fun RecipeForm(
                     value = name,
                     onChange = { name = it },
                     placeholder = "Garlic pasta",
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    autoFocus = true
                 )
             }
 

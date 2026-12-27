@@ -207,6 +207,7 @@ class ToolboxObservableState: ObservableObject, ToolboxRepositoryListener {
         ReminderScheduler.sync(state: state)
     }
 
+    func rolloverIfNeeded() { repo.rolloverIfNeeded() }
     func toggleDone(id: String) { repo.toggleDone(id: id) }
     func setOn(id: String, on: Bool) { repo.setOn(id: id, on: on) }
     func setMode(id: String, mode: String) { repo.setMode(id: id, mode: mode) }
@@ -334,6 +335,10 @@ struct ContentView: View {
             }
         }
         .preferredColorScheme(theme.isDark ? .dark : .light)
+        // The app can stay in memory overnight, so reconcile on return as well as launch.
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+            store.rolloverIfNeeded()
+        }
         .onReceive(AppRouter.shared.$pendingTab.compactMap { $0 }) { tab in
             activeTab = tab
             AppRouter.shared.pendingTab = nil
@@ -1271,7 +1276,7 @@ struct SwiftShoppingScreen: View {
                     Button(action: {
                         let name = newName.trimmingCharacters(in: .whitespaces)
                         guard !name.isEmpty else { return }
-                        store.addShoppingItem(name: name, qty: newQty.isEmpty ? "1" : newQty)
+                        store.addShoppingItem(name: name, qty: newQty)
                         newName = ""; newQty = ""
                     }) {
                         Image(systemName: "plus.circle.fill").font(.title2).foregroundColor(palette.primary)

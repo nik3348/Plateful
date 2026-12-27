@@ -383,6 +383,140 @@ class ToolboxRepositoryTest {
         val repo2 = ToolboxRepository(storage)
         assertTrue(repo2.state.doneIds.contains("r1"))
     }
+
+    // --- Weekly / monthly anchors ---
+
+    /** Storage holding one repeating reminder whose anchor day is [anchor], or a
+     *  record saved before anchors existed when [anchor] is null. */
+    private fun storageWithReminder(repeat: String, anchor: Int?, dueToday: Boolean = true): MockStorage {
+        val storage = MockStorage()
+        ToolboxRepository(storage).addReminder("Bins out", "08:00", repeat, "banner")
+        val raw = storage.getString("toolbox-state-v1")!!
+        val edited = raw.lines().joinToString("\n") { line ->
+            if (!line.contains("|Bins out|")) line
+            else (line.split("|").take(5) + listOf(dueToday.toString(), "true") + listOfNotNull(anchor?.toString())).joinToString("|")
+        }
+        storage.saveString("toolbox-state-v1", edited)
+        return storage
+    }
+
+    private fun ToolboxRepository.bins() = state.reminders.first { it.title == "Bins out" }
+
+    private fun otherWeekday() = DateUtils.todayDayOfWeek() % 7 + 1
+
+    @Test
+    fun testAnchorRoundTrips() {
+        val repo = ToolboxRepository(storageWithReminder("weekly", otherWeekday()))
+        assertEquals(otherWeekday(), repo.bins().anchorDay)
+    }
+
+    @Test
+    fun testWeeklyReminderIsNotDueOnOtherWeekdays() {
+        val repo = ToolboxRepository(storageWithReminder("weekly", otherWeekday()))
+        repo.rolloverIfNeeded()
+        assertTrue(!repo.bins().dueToday)
+    }
+
+    @Test
+    fun testReminderSavedBeforeAnchorsStaysDueAfterRollover() {
+        for (repeat in listOf("weekly", "monthly")) {
+            val repo = ToolboxRepository(storageWithReminder(repeat, anchor = null))
+            repo.rolloverIfNeeded()
+            assertTrue(repo.bins().dueToday, "$repeat reminder should still come due")
+        }
+    }
+
+    @Test
+    fun testReminderSavedBeforeAnchorsGetsAnAnchorOnRollover() {
+        val repo = ToolboxRepository(storageWithReminder("weekly", anchor = null))
+        repo.rolloverIfNeeded()
+        assertEquals(DateUtils.todayDayOfWeek(), repo.bins().anchorDay)
+    }
+
+    @Test
+    fun testEditingTitleKeepsWeeklyAnchor() {
+        val repo = ToolboxRepository(storageWithReminder("weekly", otherWeekday()))
+        val r = repo.bins()
+        repo.updateReminder(r.id, "Recycling out", r.time, r.repeat, r.mode)
+        assertEquals(otherWeekday(), repo.state.reminders.first { it.id == r.id }.anchorDay)
+    }
+
+    @Test
+    fun testChangingRepeatRecomputesDueToday() {
+        val repo = ToolboxRepository(storageWithReminder("weekly", otherWeekday(), dueToday = false))
+        val r = repo.bins()
+        repo.updateReminder(r.id, r.title, r.time, "daily", r.mode)
+        assertTrue(repo.bins().dueToday)
+    }
+
+    @Test
+    fun testMonthlyAnchorFallsBackToLastDayOfShortMonth() {
+        assertTrue(isRepeatDueOn("monthly", 31, dayOfWeek = 7, dayOfMonth = 28, daysInMonth = 28))
+        assertTrue(!isRepeatDueOn("monthly", 31, dayOfWeek = 6, dayOfMonth = 27, daysInMonth = 28))
+        assertTrue(!isRepeatDueOn("monthly", 31, dayOfWeek = 2, dayOfMonth = 30, daysInMonth = 31))
+    }
+
+    // --- Duplicate shopping items ---
+
+    @Test
+    fun testAddingListedItemSumsPlainQuantities() {
+        val repo = ToolboxRepository(MockStorage())
+        repo.addShoppingItem("Limes", "2")
+        repo.addShoppingItem(" limes ", "3")
+        assertEquals("5", repo.state.shoppingList.single { it.name == "Limes" }.qty)
+        assertTrue(repo.state.shoppingList.none { it.name == " limes " })
+    }
+
+    @Test
+    fun testAddingListedItemKeepsBothTextQuantities() {
+        val repo = ToolboxRepository(MockStorage())
+        repo.addShoppingItem("Rice", "1 bag")
+        repo.addShoppingItem("Rice", "500 g")
+        assertEquals("1 bag + 500 g", repo.state.shoppingList.single { it.name == "Rice" }.qty)
+    }
+
+    @Test
+    fun testBlankQuantityIsOneForNewItemsAndLeavesListedItemsAlone() {
+        val repo = ToolboxRepository(MockStorage())
+        repo.addShoppingItem("Rice", "1 bag")
+        repo.addShoppingItem("Rice", "")
+        repo.addShoppingItem("Limes", "")
+        assertEquals("1 bag", repo.state.shoppingList.single { it.name == "Rice" }.qty)
+        val limes = repo.state.shoppingList.single { it.name == "Limes" }
+        assertEquals("1", limes.qty)
+        repo.updateShoppingItem(limes.id, "Limes", "")
+        assertEquals("1", repo.state.shoppingList.single { it.name == "Limes" }.qty)
+    }
+
+    @Test
+    fun testAddingItemAlreadyCheckedOffAddsNewEntry() {
+        val repo = ToolboxRepository(MockStorage())
+        repo.addShoppingItem("Limes", "2")
+        repo.toggleShoppingItem(repo.state.shoppingList.first { it.name == "Limes" }.id)
+        repo.addShoppingItem("Limes", "3")
+        assertEquals(listOf("2", "3"), repo.state.shoppingList.filter { it.name == "Limes" }.map { it.qty })
+    }
+
+    @Test
+    fun testRestoreBringsBackDeletedReminderAndSavesIt() {
+        val storage = MockStorage()
+        val repo = ToolboxRepository(storage)
+        repo.toggleDone("r1")
+        val before = repo.state
+        repo.deleteReminder("r1")
+        repo.restore(before)
+        val reloaded = ToolboxRepository(storage).state
+        assertEquals(before.reminders, reloaded.reminders)
+        assertEquals(listOf("r1"), reloaded.doneIds)
+    }
+
+    @Test
+    fun testSwipeSettingsRoundTrip() {
+        val storage = MockStorage()
+        val swipe = SwipeSettings("edit", "none", "nudge", "edit", "none", "edit")
+        ToolboxRepository(storage).setSwipeSettings(swipe)
+        assertEquals(swipe, ToolboxRepository(storage).state.settings.swipe)
+    }
 }
 
 class MockStorage : StorageProvider {

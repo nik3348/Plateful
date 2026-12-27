@@ -1,13 +1,20 @@
 package com.eightbitstack.toolbox
 
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
@@ -30,6 +37,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
@@ -41,6 +49,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import java.util.Calendar
 
 @Composable
 fun Kicker(
@@ -77,7 +86,7 @@ fun ChunkyButton(
     val actualPressed = (isPressedInteraction || pressed) && enabled
 
     val palette = ToolboxTheme.activePalette
-    val sc = if (enabled) (shadowColor ?: if (variant == "primary") palette.deep else (if (LocalDarkMode.current) Color(0xFF090D16) else ToolboxTheme.ink)) else Color.Transparent
+    val sc = if (enabled) (shadowColor ?: if (variant == "primary") palette.deep else ToolboxTheme.shadowBase) else Color.Transparent
 
     val height = when (size) {
         "sm" -> 32.dp
@@ -294,7 +303,7 @@ fun FilterChip(
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(999.dp))
-                    .background(if (active) Color(0x2EFFFFFF) else ToolboxTheme.bgSubtle)
+                    .background(if (active) ToolboxTheme.ink.copy(alpha = 0.18f) else ToolboxTheme.bgSubtle)
                     .padding(horizontal = 5.dp)
             ) {
                 Text(
@@ -335,10 +344,15 @@ fun TextInput(
     placeholder: String,
     modifier: Modifier = Modifier,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
-    keyboardActions: KeyboardActions = KeyboardActions.Default
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    autoFocus: Boolean = false
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(autoFocus) {
+        if (autoFocus) focusRequester.requestFocus()
+    }
 
     Box(
         modifier = modifier
@@ -389,6 +403,91 @@ fun TextInput(
 }
 
 @Composable
+fun DateField(
+    value: String,
+    onChange: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val cal = remember(value) {
+        val c = Calendar.getInstance()
+        val parts = value.split("-")
+        if (parts.size == 3) {
+            parts[0].toIntOrNull()?.let { c.set(Calendar.YEAR, it) }
+            parts[1].toIntOrNull()?.let { c.set(Calendar.MONTH, it - 1) }
+            parts[2].toIntOrNull()?.let { c.set(Calendar.DAY_OF_MONTH, it) }
+        }
+        c
+    }
+
+    PickerBox(icon = "📅", text = value, placeholder = "Select date", modifier = modifier) {
+        DatePickerDialog(
+            context,
+            { _, year, month, day ->
+                onChange("%04d-%02d-%02d".format(year, month + 1, day))
+            },
+            cal.get(Calendar.YEAR),
+            cal.get(Calendar.MONTH),
+            cal.get(Calendar.DAY_OF_MONTH)
+        ).show()
+    }
+}
+
+@Composable
+fun TimeField(
+    value: String,
+    onChange: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    PickerBox(icon = "🕘", text = value, placeholder = "Select time", modifier = modifier) {
+        val parts = value.split(":")
+        TimePickerDialog(
+            context,
+            { _, hour, minute -> onChange("%02d:%02d".format(hour, minute)) },
+            parts.getOrNull(0)?.toIntOrNull()?.takeIf { it in 0..23 } ?: 9,
+            parts.getOrNull(1)?.toIntOrNull()?.takeIf { it in 0..59 } ?: 0,
+            true
+        ).show()
+    }
+}
+
+@Composable
+private fun PickerBox(
+    icon: String,
+    text: String,
+    placeholder: String,
+    modifier: Modifier,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = modifier
+            .border(1.5.dp, ToolboxTheme.line, RoundedCornerShape(10.dp))
+            .background(ToolboxTheme.bg, RoundedCornerShape(10.dp))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick
+            )
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = icon,
+                fontSize = 14.sp,
+                modifier = Modifier.padding(end = 8.dp)
+            )
+            Text(
+                text = text.ifEmpty { placeholder },
+                fontSize = 15.sp,
+                color = if (text.isEmpty()) ToolboxTheme.inkMute else ToolboxTheme.ink,
+                fontFamily = ToolboxTheme.mono
+            )
+        }
+    }
+}
+
+@Composable
 fun Sheet(
     open: Boolean,
     onClose: () -> Unit,
@@ -432,7 +531,7 @@ fun Sheet(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF0F172A).copy(alpha = scrimAlpha))
+            .background(ToolboxTheme.scrim.copy(alpha = scrimAlpha))
             .pointerInput(Unit) {
                 detectTapGestures(onTap = {
                     onClose()
@@ -505,6 +604,79 @@ fun Sheet(
             }
         }
     }
+    }
+}
+
+data class SwipeAction(
+    val icon: String,
+    val color: Color,
+    val onTrigger: () -> Unit
+)
+
+@Composable
+fun SwipeableRow(
+    leftAction: SwipeAction?,
+    rightAction: SwipeAction?,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    val offsetX = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    var rowWidthPx by remember { mutableStateOf(0) }
+    val threshold = rowWidthPx * 0.45f
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .onSizeChanged { rowWidthPx = it.width }
+    ) {
+        // Reveal layer — matchParentSize() sizes to the content child so it's always flush
+        val isLeft = offsetX.value < 0f
+        val action = if (offsetX.value != 0f) (if (isLeft) leftAction else rightAction) else null
+        if (action != null) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(action.color),
+                contentAlignment = if (isLeft) Alignment.CenterEnd else Alignment.CenterStart
+            ) {
+                Text(
+                    text = action.icon,
+                    fontSize = 22.sp,
+                    modifier = Modifier.padding(horizontal = 24.dp)
+                )
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .offset { IntOffset(offsetX.value.roundToInt(), 0) }
+                .draggable(
+                    orientation = androidx.compose.foundation.gestures.Orientation.Horizontal,
+                    state = androidx.compose.foundation.gestures.rememberDraggableState { delta ->
+                        val newOffset = offsetX.value + delta
+                        val clamped = when {
+                            newOffset < 0f && leftAction == null -> 0f
+                            newOffset > 0f && rightAction == null -> 0f
+                            else -> newOffset.coerceIn(-rowWidthPx * 0.6f, rowWidthPx * 0.6f)
+                        }
+                        scope.launch { offsetX.snapTo(clamped) }
+                    },
+                    onDragStopped = {
+                        val triggered = when {
+                            offsetX.value < -threshold && leftAction != null -> leftAction
+                            offsetX.value > threshold && rightAction != null -> rightAction
+                            else -> null
+                        }
+                        scope.launch {
+                            offsetX.animateTo(0f, spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium))
+                        }
+                        triggered?.onTrigger?.invoke()
+                    }
+                )
+        ) {
+            content()
+        }
     }
 }
 
