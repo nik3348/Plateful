@@ -431,6 +431,9 @@ class ToolboxRepository(private val storage: StorageProvider = KeyValueStorage()
         }
     }
 
+    /** Items that never had their place recorded, as before sections existed, are remembered where they are now. */
+    private fun ToolboxState.withPlaces() = copy(places = fridge.associate { nameKey(it.name) to it.location } + places)
+
     // --- Helper math & seed generator ---
 
     private fun getUniqueId(): String {
@@ -487,7 +490,7 @@ class ToolboxRepository(private val storage: StorageProvider = KeyValueStorage()
             mealPlan = listOf(
                 MealPlanEntry("mp1", DateUtils.getTodayPlusDays(0), "dinner", "rc1")
             )
-        )
+        ).withPlaces()
     }
 
     // --- Custom Text-based Serialization ---
@@ -723,6 +726,6 @@ class ToolboxRepository(private val storage: StorageProvider = KeyValueStorage()
                 }
             }
         }
-        return ToolboxState(quietHoursOn, reminders, doneIds, fridge, shoppingList, recipes, mealPlan, settings.copy(swipe = swipe), updatedAt, lastRolloverDate, sections.ifEmpty { DEFAULT_SECTIONS }, places)
+        return ToolboxState(quietHoursOn, reminders, doneIds, fridge, shoppingList, recipes, mealPlan, settings.copy(swipe = swipe), updatedAt, lastRolloverDate, sections.ifEmpty { DEFAULT_SECTIONS }, places).withPlaces()
     }
 }

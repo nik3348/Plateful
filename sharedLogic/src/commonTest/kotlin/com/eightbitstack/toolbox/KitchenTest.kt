@@ -35,7 +35,15 @@ class KitchenTest {
         assertEquals(listOf(FridgeItem("f1", "Rice", "1 bag", "", "pantry", low = false)), state.fridge)
         assertEquals(listOf("Fridge", "Freezer", "Pantry", "Spice rack"), state.sections.map { it.name })
         assertEquals(DEFAULT_SECTIONS, state.sections)
-        assertTrue(state.places.isEmpty())
+    }
+
+    @Test
+    fun itemsSavedBeforeSectionsAreRememberedWhereTheyWere() {
+        storage.saveString("toolbox-state-v1", "[FRIDGE]\nf1|Rice|1 bag||pantry\nf2|Peas|1||freezer\n[PLACES]\nspices|pea\n")
+        val old = ToolboxRepository(storage)
+        old.consumeFridge("f1")
+        assertEquals("pantry", old.state.sectionFor("rice").id)
+        assertEquals("spices", old.state.sectionFor("Peas").id) // a saved place wins
     }
 
     @Test
