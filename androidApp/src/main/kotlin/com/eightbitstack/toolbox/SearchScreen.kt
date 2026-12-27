@@ -109,7 +109,7 @@ fun SearchScreen(
                         Group("Add") {
                             ActionRow("Add “$typed” to shopping list") { act { onAddShopping(typed) } }
                             Rule()
-                            ActionRow("Add “$typed” to fridge") { act { onAddFridge(typed) } }
+                            ActionRow("Add “$typed” to kitchen") { act { onAddFridge(typed) } }
                         }
                     }
                 }

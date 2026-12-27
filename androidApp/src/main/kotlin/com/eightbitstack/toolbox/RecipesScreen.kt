@@ -89,8 +89,8 @@ fun RecipesScreen(
                             lineHeight = 34.sp
                         )
                     }
-                    HeaderIcon(Glyph.CALENDAR, "Calendar", onOpenCalendar)
-                    HeaderIcon(Glyph.SETTINGS, "Settings", onOpenSettings)
+                    HeaderIcon(Glyph.CALENDAR, "Calendar", onClick = onOpenCalendar)
+                    HeaderIcon(Glyph.SETTINGS, "Settings", onClick = onOpenSettings)
                 }
             }
 

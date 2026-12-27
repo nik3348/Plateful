@@ -4,7 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -32,6 +34,11 @@ fun FridgeScreen(
     state: ToolboxState,
     onUsed: (String) -> Unit,
     onBuyAgain: (String) -> Unit,
+    onSetLow: (id: String, low: Boolean) -> Unit,
+    onAddSection: (String) -> Boolean,
+    onRenameSection: (id: String, name: String) -> Boolean,
+    onMoveSection: (id: String, index: Int) -> Unit,
+    onDeleteSection: (id: String, moveTo: String?) -> Unit,
     onSaveItem: (opened: FridgeItem?, name: String, qty: String, date: String, location: String) -> Unit,
     openRequest: OpenRequest?,
     onOpenHandled: () -> Unit
@@ -40,10 +47,9 @@ fun FridgeScreen(
     var sheetOpen by remember { mutableStateOf(false) }
     var editFor by remember { mutableStateOf<FridgeItem?>(null) }
 
-    // Dated items first, soonest on top
-    val items = remember(state.fridge) {
-        state.fridge.sortedWith(compareBy({ it.expiry.ifEmpty { "9999" } }, { it.name.lowercase() }))
-    }
+    var sectionsOpen by remember { mutableStateOf(false) }
+    var chosenId by remember { mutableStateOf<String?>(null) }
+    val chosen = state.sections.firstOrNull { it.id == chosenId } // null is All, also once it was deleted
 
     HandleOpenRequest(openRequest, onOpenHandled) { id ->
         val item = state.fridge.firstOrNull { it.id == id }
@@ -60,31 +66,47 @@ fun FridgeScreen(
         ) {
             item {
                 Column(modifier = Modifier.padding(vertical = 6.dp)) {
-                    Kicker(text = plural(items.size, "item"), color = ToolboxTheme.activePalette.primary)
+                    Kicker(text = plural(state.fridge.size, "item"), color = ToolboxTheme.activePalette.primary)
                     Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Fridge",
-                        fontFamily = ToolboxTheme.serif,
-                        fontSize = 32.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = ToolboxTheme.ink,
-                        lineHeight = 34.sp
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "Kitchen",
+                            fontFamily = ToolboxTheme.serif,
+                            fontSize = 32.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = ToolboxTheme.ink,
+                            lineHeight = 34.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        ChunkyButton(onClick = { sectionsOpen = true }, text = "Edit sections", variant = "outline", size = "sm")
+                    }
                     Spacer(modifier = Modifier.height(8.dp))
                 }
             }
             item {
-                if (items.isEmpty()) {
-                    Text(
-                        text = "Nothing here. Tick things off your shopping list, then tap To fridge.",
-                        color = ToolboxTheme.inkMute,
-                        fontSize = 13.sp,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .border(ToolboxTheme.stroke(1.5.dp), ToolboxTheme.line, ToolboxTheme.corner(14.dp))
-                            .padding(16.dp)
-                    )
-                } else {
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    FilterChip(active = chosen == null, onClick = { chosenId = null }, text = "All")
+                    state.sections.forEach { FilterChip(active = it == chosen, onClick = { chosenId = it.id }, text = it.name) }
+                }
+            }
+            if (chosen == null && state.fridge.isEmpty()) {
+                item { EmptyNote("Nothing here. Tick things off your shopping list, then tap Put away.") }
+            } else if (chosen != null && state.itemsIn(chosen.id).isEmpty()) {
+                item { EmptyNote("Nothing in ${chosen.name} yet.") }
+            }
+            val shown = if (chosen == null) state.sections else listOf(chosen)
+            items(shown.filter { state.itemsIn(it.id).isNotEmpty() }, key = { it.id }) { section ->
+                val items = state.itemsIn(section.id)
+                Column(modifier = Modifier.padding(bottom = 14.dp)) {
+                    if (chosen == null) {
+                        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp)) {
+                            Kicker(text = section.name, color = ToolboxTheme.inkMute, modifier = Modifier.weight(1f))
+                            Kicker(text = "${items.size}", color = ToolboxTheme.inkMute)
+                        }
+                    }
                     Column(modifier = Modifier.fillMaxWidth().cardFrame()) {
                         items.forEachIndexed { index, item ->
                             key(item.id) {
@@ -95,6 +117,7 @@ fun FridgeScreen(
                                     onExpand = { expandedId = if (expanded) null else item.id },
                                     onUsed = { onUsed(item.id) },
                                     onBuyAgain = { onBuyAgain(item.id) },
+                                    onToggleLow = { onSetLow(item.id, !item.low) },
                                     onEdit = {
                                         editFor = item
                                         sheetOpen = true
@@ -121,17 +144,45 @@ fun FridgeScreen(
         Sheet(
             open = sheetOpen,
             onClose = { sheetOpen = false },
-            title = if (editFor != null) "Edit item" else "Add to fridge"
+            title = if (editFor != null) "Edit item" else "Add to kitchen"
         ) {
             FridgeForm(
                 initial = editFor,
+                sections = state.sections,
+                startIn = editFor?.let { state.sectionOf(it).id } ?: state.sectionOrFirst(chosen?.id).id,
                 onSave = { name, qty, date, location ->
                     onSaveItem(editFor, name, qty, date, location)
                     sheetOpen = false
                 }
             )
         }
+
+        Sheet(open = sectionsOpen, onClose = { sectionsOpen = false }, title = "Sections") {
+            EditSections(
+                state = state,
+                onAdd = onAddSection,
+                onRename = onRenameSection,
+                onMove = onMoveSection,
+                onDelete = { id, moveTo ->
+                    onDeleteSection(id, moveTo)
+                    sectionsOpen = false // it would cover the Undo message
+                }
+            )
+        }
     }
+}
+
+@Composable
+private fun EmptyNote(text: String) {
+    Text(
+        text = text,
+        color = ToolboxTheme.inkMute,
+        fontSize = 13.sp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(ToolboxTheme.stroke(1.5.dp), ToolboxTheme.line, ToolboxTheme.corner(14.dp))
+            .padding(16.dp)
+    )
 }
 
 @Composable
@@ -141,6 +192,7 @@ private fun FridgeRow(
     onExpand: () -> Unit,
     onUsed: () -> Unit,
     onBuyAgain: () -> Unit,
+    onToggleLow: () -> Unit,
     onEdit: () -> Unit,
     swipe: SwipeSettings
 ) {
@@ -149,6 +201,7 @@ private fun FridgeRow(
     fun actionFor(key: String): SwipeAction? = when (key) {
         "consume" -> SwipeAction(Glyph.CHECK, ok, onUsed)
         "restock" -> SwipeAction(Glyph.LIST, accent, onBuyAgain)
+        "low" -> SwipeAction(Glyph.DOWN, accent, onToggleLow)
         "edit" -> SwipeAction(Glyph.EDIT, accent, onEdit)
         else -> null
     }
@@ -174,7 +227,7 @@ private fun FridgeRow(
                     Text(text = item.qty, fontSize = 13.sp, color = ToolboxTheme.inkMute)
                 }
                 val details = listOfNotNull(
-                    item.location.replaceFirstChar { it.uppercase() }.takeIf { item.location != "fridge" },
+                    "Running low".takeIf { item.low },
                     bestBeforeLabel(item.expiry, DateUtils.daysUntil(item.expiry))
                 )
                 if (details.isNotEmpty()) {
@@ -182,12 +235,13 @@ private fun FridgeRow(
                 }
             }
             if (expanded) {
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     ChunkyButton(onClick = onUsed, text = "Used", size = "sm")
                     ChunkyButton(onClick = onBuyAgain, text = "Buy again", variant = "outline", size = "sm")
+                    ChunkyButton(onClick = onToggleLow, text = if (item.low) "Not low" else "Running low", variant = "outline", size = "sm")
                     ChunkyButton(onClick = onEdit, text = "Edit", variant = "ghost", size = "sm")
                 }
             }
@@ -198,16 +252,18 @@ private fun FridgeRow(
 @Composable
 private fun FridgeForm(
     initial: FridgeItem?,
+    sections: List<KitchenSection>,
+    startIn: String,
     onSave: (name: String, qty: String, date: String, location: String) -> Unit
 ) {
-    val start = listOf(initial?.name ?: "", initial?.qty ?: "", initial?.expiry ?: "", initial?.location ?: "fridge")
+    val start = remember { listOf(initial?.name ?: "", initial?.qty ?: "", initial?.expiry ?: "", startIn) }
     var name by remember { mutableStateOf(start[0]) }
     var qty by remember { mutableStateOf(start[1]) }
     var date by remember { mutableStateOf(start[2]) }
     var location by remember { mutableStateOf(start[3]) }
 
     val canSave = name.isNotBlank()
-    val save = { onSave(name.trim(), qty.trim().ifEmpty { "1" }, date, location) }
+    val save = { onSave(name.trim(), qty.trim(), date, location) }
     val sheet = LocalSheetGuard.current
     val changed = listOf(name, qty, date, location) != start // read here, not in SideEffect, so edits are tracked
     SideEffect { sheet.changed = changed }
@@ -222,7 +278,7 @@ private fun FridgeForm(
                 autoFocus = true
             )
         }
-        Field(label = "Quantity") {
+        Field(label = "Quantity (optional)") {
             TextInput(
                 value = qty,
                 onChange = { qty = it },
@@ -232,11 +288,7 @@ private fun FridgeForm(
             )
         }
         Field(label = "Where") {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("fridge", "freezer", "pantry").forEach {
-                    FilterChip(active = location == it, onClick = { location = it }, text = it)
-                }
-            }
+            SectionChips(sections, selected = location) { location = it }
         }
         Field(label = "Best before (optional)") {
             Row(verticalAlignment = Alignment.CenterVertically) {

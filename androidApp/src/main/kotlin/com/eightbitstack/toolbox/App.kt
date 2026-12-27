@@ -127,7 +127,18 @@ fun App(
     val checkedToFridge = { undoable("Moved to fridge") { repository.purchaseCheckedShoppingItems("fridge", "") } }
     val sendWeekToList = { addToList { repository.sendPlannedMealsToShoppingList() } }
     val addToPlan = { id: String, date: String, slot: String -> undoable("Added to plan") { repository.setMealSlot(date, slot, id) } }
-    val useFridgeItem = { id: String -> undoable("Removed from fridge") { repository.consumeFridge(id) } }
+    val useFridgeItem = { id: String -> undoable("Removed from kitchen") { repository.consumeFridge(id) } }
+    fun setLow(id: String, low: Boolean) {
+        val before = repository.state
+        repository.setLow(id, low)
+        if (!low) return
+        val added = repository.state.shoppingList.size > before.shoppingList.size
+        undo = (if (added) "Added to shopping list" else "Marked as running low") to before
+    }
+    fun addToKitchen(name: String) {
+        val section = repository.state.sectionFor(name)
+        undoable("Added to ${section.name}") { repository.addFridge(name, "", "", section.id) }
+    }
     val buyAgain = { id: String -> undoable("Moved to shopping list") { repository.restockFridgeItem(id) } }
     fun runAction(action: ActionId) = when (action) {
         ActionId.NEW_RECIPE -> openItem("home", null)
@@ -235,6 +246,11 @@ fun App(
                         state = appState,
                         onUsed = useFridgeItem,
                         onBuyAgain = buyAgain,
+                        onSetLow = ::setLow,
+                        onAddSection = { repository.addSection(it) },
+                        onRenameSection = { id, name -> repository.renameSection(id, name) },
+                        onMoveSection = { id, index -> repository.moveSection(id, index) },
+                        onDeleteSection = { id, moveTo -> undoable("Section deleted") { repository.deleteSection(id, moveTo) } },
                         onSaveItem = { opened, name, qty, date, location -> repository.saveFridgeForm(opened, name, qty, date, location) },
                         openRequest = openRequest,
                         onOpenHandled = { openRequest = null }
@@ -292,7 +308,7 @@ fun App(
                         },
                         onAction = ::runAction,
                         onAddShopping = { undoable("Added to list") { repository.addShoppingItem(it, "1") } },
-                        onAddFridge = { undoable("Added to fridge") { repository.addFridge(it, "1", "", "fridge") } },
+                        onAddFridge = ::addToKitchen,
                         onRecipeToList = { addToList { repository.sendRecipeToShoppingList(it) } },
                         onPlanRecipe = addToPlan,
                         onTickShopping = { repository.toggleShoppingItem(it) },
@@ -368,7 +384,7 @@ fun App(
                         Triple("home", "Recipes", Glyph.RECIPES),
                         Triple("search", "Search", Glyph.SEARCH),
                         Triple("shopping", "List", Glyph.LIST),
-                        Triple("fridge", "Fridge", Glyph.FRIDGE)
+                        Triple("fridge", "Kitchen", Glyph.FRIDGE)
                     )
 
                     tabs.forEach { (tabId, label, icon) ->

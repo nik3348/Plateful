@@ -23,7 +23,7 @@ fun planSummary(state: ToolboxState, today: String): String {
     }
 }
 
-/** What sits under the recipe book, in the order food moves: plan, list, fridge. */
+/** What sits under the recipe book, in the order food moves: plan, list, kitchen. */
 @Composable
 fun HomeWidgets(
     state: ToolboxState,
@@ -39,7 +39,7 @@ fun HomeWidgets(
             val modifier = Modifier.weight(1f).fillMaxHeight()
             SmallWidget("Meal plan", planSummary(state, DateUtils.getTodayPlusDays(0)), { onNavigate("mealplanner") }, modifier)
             SmallWidget("Shopping", if (toBuy == 0) "Nothing to buy" else "$toBuy to buy", { onNavigate("shopping") }, modifier)
-            SmallWidget("Fridge", if (state.fridge.isEmpty()) "Empty" else plural(state.fridge.size, "item"), { onNavigate("fridge") }, modifier)
+            SmallWidget("Kitchen", if (state.fridge.isEmpty()) "Empty" else plural(state.fridge.size, "item"), { onNavigate("fridge") }, modifier)
         }
         RemindersWidget(state, onOpen = { onNavigate("reminders") }, onToggle = onToggleReminder)
     }

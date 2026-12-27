@@ -302,15 +302,15 @@ fun BackButton(onBack: () -> Unit) {
 
 /** A small icon button for screen headers. */
 @Composable
-fun HeaderIcon(icon: Glyph, label: String, onClick: () -> Unit) {
+fun HeaderIcon(icon: Glyph, label: String, enabled: Boolean = true, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .size(48.dp)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center
     ) {
-        GlyphIcon(icon, size = 22.dp)
+        GlyphIcon(icon, if (enabled) ToolboxTheme.inkMute else ToolboxTheme.line, size = 22.dp)
     }
 }
 

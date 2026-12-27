@@ -6,7 +6,7 @@ enum class Feature(val label: String) {
     RECIPES("Recipes"),
     PLAN("Meal plan"),
     SHOPPING("Shopping"),
-    FRIDGE("Fridge"),
+    FRIDGE("Kitchen"),
     REMINDERS("Reminders"),
     SETTINGS("Settings")
 }
@@ -34,7 +34,7 @@ private fun appActions(state: ToolboxState): List<AppAction> = buildList {
         add(AppAction(ActionId.TICKED_TO_FRIDGE, Feature.SHOPPING, "Move ticked items to fridge", "checked bought"))
         add(AppAction(ActionId.CLEAR_TICKED, Feature.SHOPPING, "Clear ticked items", "checked delete remove"))
     }
-    add(AppAction(ActionId.NEW_FRIDGE, Feature.FRIDGE, "Add to fridge", "new item food freezer pantry"))
+    add(AppAction(ActionId.NEW_FRIDGE, Feature.FRIDGE, "Add to kitchen", "new item food fridge freezer pantry spice"))
     add(AppAction(ActionId.NEW_REMINDER, Feature.REMINDERS, "Add a reminder", "new nudge"))
     add(AppAction(ActionId.QUIET_HOURS, Feature.REMINDERS, "${turn(state.quietHoursOn)} quiet hours", "silent night"))
     add(AppAction(ActionId.DARK_MODE, Feature.SETTINGS, "${turn(state.settings.darkMode)} dark mode", "light theme night"))
@@ -51,11 +51,9 @@ fun search(state: ToolboxState, query: String, today: String): List<SearchGroup>
     val words = plain(query).trim().split(spaces).filter { it.isNotEmpty() }
     fun matches(text: String) = plain(text).let { plainText -> words.all { it in plainText } }
 
-    // Actions match on the start of a word, so a letter or two does not list them all
-    val actions = appActions(state).filter { action ->
-        val actionWords = plain("${action.label} ${action.words}").split(spaces)
-        words.all { word -> actionWords.any { it.startsWith(word) } }
-    }
+    // Actions and kitchen sections match on the start of a word, so a letter or two does not list them all
+    fun startsWords(text: String) = plain(text).split(spaces).let { all -> words.all { word -> all.any { it.startsWith(word) } } }
+    val actions = appActions(state).filter { startsWords("${it.label} ${it.words}") }
 
     fun itemsOf(feature: Feature): List<SearchItem> = when (feature) {
         Feature.RECIPES -> state.recipes.sortedBy { it.name.lowercase() }.mapNotNull { recipe ->
@@ -73,9 +71,9 @@ fun search(state: ToolboxState, query: String, today: String): List<SearchGroup>
             }
         Feature.SHOPPING -> state.shoppingList.filter { matches(it.name) }
             .map { SearchItem(it.id, it.name, if (it.checked) "${it.qty} · ticked off" else it.qty) }
-        Feature.FRIDGE -> state.fridge.filter { matches(it.name) }.map { item ->
+        Feature.FRIDGE -> state.fridge.filter { matches(it.name) || startsWords(state.sectionOf(it).name) }.map { item ->
             val bestBefore = bestBeforeLabel(item.expiry, daysBetween(today, item.expiry))
-            SearchItem(item.id, item.name, listOfNotNull(item.qty, bestBefore).joinToString(" · "))
+            SearchItem(item.id, item.name, listOfNotNull(item.qty.ifEmpty { null }, state.sectionOf(item).name, bestBefore).joinToString(" · "))
         }
         Feature.REMINDERS -> state.reminders.filter { matches(it.title) }
             .map { SearchItem(it.id, it.title, if (it.on) format12hTime(it.time) else "${format12hTime(it.time)} · off") }

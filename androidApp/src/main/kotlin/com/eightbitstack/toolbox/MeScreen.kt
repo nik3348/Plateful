@@ -43,7 +43,7 @@ fun MeScreen(
     if (confirmReset) {
         ConfirmDialog(
             title = "Reset app data?",
-            text = "This deletes your recipes, meal plan, shopping list, reminders and saved fridge items, " +
+            text = "This deletes your recipes, meal plan, shopping list, reminders, kitchen items and sections, " +
                 "and puts the sample data back. You can't undo it. Your settings stay.",
             confirm = "Delete and reset",
             dismiss = "Cancel",
@@ -227,10 +227,10 @@ fun MeScreen(
                         )
                         Rule()
                         SwipeScreenConfig(
-                            title = "Fridge",
+                            title = "Kitchen",
                             leftValue = swipe.fridgeLeft,
                             rightValue = swipe.fridgeRight,
-                            options = listOf("consume" to "Used", "restock" to "Buy again", "edit" to "Edit", "none" to "None"),
+                            options = listOf("consume" to "Used", "restock" to "Buy again", "low" to "Running low", "edit" to "Edit", "none" to "None"),
                             onLeftChange = { onSwipeChange(swipe.copy(fridgeLeft = it)) },
                             onRightChange = { onSwipeChange(swipe.copy(fridgeRight = it)) }
                         )

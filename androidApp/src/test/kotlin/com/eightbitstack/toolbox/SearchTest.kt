@@ -81,4 +81,31 @@ class SearchTest {
         assertEquals("Turn on dark mode", label(state))
         assertEquals("Turn off dark mode", label(state.copy(settings = AppSettings(darkMode = true))))
     }
+
+    private val spices = state.copy(
+        fridge = listOf(
+            FridgeItem("k1", "Cumin", "", "", "spices"),
+            FridgeItem("k2", "Paprika", "1 jar", "", "spices"),
+            FridgeItem("k3", "Rice", "", "", "pantry")
+        )
+    )
+
+    private fun kitchen(query: String) = search(spices, query, today).single { it.feature == Feature.FRIDGE }
+
+    @Test
+    fun kitchenItemsShowTheirSection() {
+        assertEquals("Spice rack", kitchen("cumin").items.single().detail)
+        assertEquals("1 jar · Spice rack", kitchen("paprika").items.single().detail)
+    }
+
+    @Test
+    fun aSectionNameFindsItsItems() {
+        assertEquals(listOf("k1", "k2"), kitchen("spice").items.map { it.id })
+    }
+
+    @Test
+    fun theKitchenIsFoundByName() {
+        assertEquals("Kitchen", Feature.FRIDGE.label)
+        assertEquals("Add to kitchen", kitchen("kitchen").actions.single { it.id == ActionId.NEW_FRIDGE }.label)
+    }
 }
