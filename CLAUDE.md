@@ -21,9 +21,38 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 cd iosApp && xcodebuild -project iosApp.xcodeproj -scheme iosApp -sdk iphonesimulator -destination 'platform=iOS Simulator,name=iPhone 17' build
 ```
 
-## Adding items for the user
+## Reading and changing the user's app
 
-When the user asks to add a shopping item or reminder to their app, run `./toolbox-add` (see `--help`), once per item. It needs their phone connected over adb with the debug build installed.
+When the user asks to add, change, remove or look up anything in their app (recipes, meal plan, shopping, fridge, reminders, settings), use `./toolbox`. The app collects changes over Tailscale: about every 10 seconds while open, and roughly every 15 minutes when closed. Commands are in the tables below; `./toolbox --help` lists the rest.
+
+- Run `./toolbox show` first. Use its ids, and its `today` for dates: the phone may be in another time zone. Check its age, since the phone may have changed since.
+- Send one change per call: `./toolbox '<json>'`, or `./toolbox -` with the JSON on standard input when the text has quotes.
+- Confirm before deleting unless the user clearly named the item. The answer holds the deleted item, so it can be added back.
+- If a change is reported as waiting, tell the user and do not send it again. `./toolbox status` shows the answer later. An `error:` means nothing changed.
+- A reminder due within minutes needs the app opened to arrive in time.
+
+Omitted fields on `edit` stay as they are. `match` is an id or exact name.
+
+| `do` | Fields |
+|---|---|
+| `add` | `type` plus the fields below |
+| `edit` | `type`, `match`, any fields below |
+| `delete` | `type`, `match` |
+| `plan` | `recipe` (id or name), `date`, `slot` |
+| `unplan` | `date`, `slot` |
+| `to-list` | `recipe`, or `days` (1 to 31) for all planned meals |
+| `settings` | any of `skin`, `darkMode`, `accent`, `pattern`, `quietHours`, `expiryNotifications` |
+
+| `type` | Fields (first is required on add) |
+|---|---|
+| `recipe` | `name`, `ingredients` [{`name`, `qty`}], `steps` [text] |
+| `shopping` | `name`, `qty`, `checked` (edit only) |
+| `fridge` | `name`, `qty`, `expiry` (date or empty), `location`: fridge (default), freezer, pantry |
+| `reminder` | `name`, `time` (required on add), `repeat`: empty, daily, weekdays, weekly, monthly; `mode`: banner (default), badge, buzz, silent; `on`, `done` (edit only) |
+
+Dates are real `YYYY-MM-DD` dates, times `HH:MM`, slots breakfast, lunch or dinner.
+Skins: modern, kraft, cookbook, jars, classic. Accents: indigo, forest, cyber, sunset.
+Patterns: grid, plain, dots. Adding a recipe whose name exists is refused. Accent and pattern only show in the classic skin.
 
 ## Architecture
 
@@ -47,6 +76,10 @@ State is serialized to a custom pipe-delimited text format (not JSON/protobuf) a
 - iOS: implementation lives in `sharedLogic/src/iosMain`
 
 If the stored string is missing or fails to parse, `getSeedState()` provides realistic seed data.
+
+### Connector
+
+`connector/` holds the service and command line behind `./toolbox` (Python, standard library only; `python3 -m unittest discover connector`). On Android, `Connector.kt` syncs with it and `Commands.kt` applies the changes through `sharedRepository`. `./toolbox setup` writes the git-ignored `connector.properties` that the Android build reads; without that file the connector is off. This repo is public: never commit an address or token.
 
 ### Theming
 
