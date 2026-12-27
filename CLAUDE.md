@@ -51,11 +51,13 @@ If the stored string is missing or fails to parse, `getSeedState()` provides rea
 ### Theming
 
 `Theme.kt` (androidApp) defines a bespoke design system — **not** Material3 theming:
-- `ToolboxTheme` — singleton object with `@Composable` color tokens that switch on `LocalDarkMode`
-- `BrandPalette` / `BrandPalettes` — four accent themes (indigo, forest, cyber, sunset) selectable at runtime
-- `LocalBrandPalette`, `LocalShowFlourishes`, `LocalDarkMode` — `CompositionLocal` values set in `App.kt` and consumed anywhere in the tree
+- `Skin` / `Skins` — five whole looks (Modern is the default), each with light and dark colors, fonts, corners, borders and label case. To add one, describe it and list it in `Skins`
+- Saved skin ids differ from the labels on purpose: `kraft` is Paper, `classic` is 8bitstack, and an old saved `paper` falls back to Modern. Don't rename them
+- `ToolboxTheme` — singleton object whose `@Composable` tokens (colors, fonts, corners, strokes, labels) read from `LocalSkin` and `LocalDarkMode`
+- `BrandPalette` / `BrandPalettes` — four accent themes (indigo, forest, cyber, sunset), only selectable in the 8bitstack skin
+- `LocalSkin`, `LocalBrandPalette`, `LocalDarkMode` — `CompositionLocal` values set in `App.kt` and consumed anywhere in the tree
 
-Use `ToolboxTheme.*` tokens (e.g. `ToolboxTheme.surface`, `ToolboxTheme.ink`) rather than hardcoded colors so dark mode and accent changes propagate automatically.
+Use `ToolboxTheme.*` (e.g. `ToolboxTheme.surface`, `ToolboxTheme.corner(...)`) rather than hardcoded colors or shapes so every skin, dark mode and accent keeps working.
 
 ### Navigation
 

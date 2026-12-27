@@ -1,6 +1,7 @@
 # Skins and UI cleanup
 
-Status: approved. Stages 1 to 3 are built and checked; stage 4 is not built yet.
+Status: all four stages are built. Paper, Cookbook and Jars have not been checked on a
+real screen yet.
 
 ## Why
 
@@ -8,7 +9,7 @@ The app is a recipe book that feeds a shopping list. It should be quick to use,
 never lose typing, and look plain by default, with other looks one tap away.
 
 **Goals:** fix the 12 UI problems found on 2026-12-27; make skins easy to swap
-and easy to add; make a plain paper list the default.
+and easy to add; make a plain list the default.
 
 **Not included:** new iPhone screens, a skin editor, downloadable skins,
 adding up quantities when two recipes share an ingredient.
@@ -30,9 +31,11 @@ Decisions:
 
 - Every skin has a light and a dark version. The Dark mode switch stays.
 - Settings gets a "Skin" picker with a small preview of each. It applies at once.
-- Accent colour, background pattern and flourishes only show for Classic. The
+- Accent colour and background pattern only show for 8bitstack. The
   other skins bring their own.
-- Existing installs move to Paper on update. Classic keeps their old accent.
+- Existing installs move to Modern on update. 8bitstack keeps their old accent.
+- Saved ids differ from the labels on purpose: `kraft` is Paper and `classic` is
+  8bitstack. An old saved `paper` falls back to Modern, which had that name first.
 - Skins change looks only. Buttons, wording and layout order stay the same. The
   one exception is how a recipe's ingredients are drawn (lines or jars).
 - Long or many ingredients: jars wrap three to a shelf, and the jars on a shelf grow
@@ -44,17 +47,17 @@ Decisions:
 1. **One skin description per look, read by the shared components (picked).** A
    `Skin` holds colours, fonts, corners, borders, shadow, label case, pattern and
    list style. Adding a colour-and-shape skin means adding one entry.
-2. **Only swap colours.** Cheapest, but Paper would still have chunky shadowed
-   buttons and capitals everywhere, so it would not look like paper.
-3. **Separate screens per skin.** Total freedom, but every fix must be made four
+2. **Only swap colours.** Cheapest, but Modern would still have chunky shadowed
+   buttons and capitals everywhere, so it would not look plain.
+3. **Separate screens per skin.** Total freedom, but every fix must be made five
    times.
 
 ## How it fits the code
 
-- `Models.kt`: `AppSettings.skin = "paper"`, added last so positional callers hold.
+- `Models.kt`: `AppSettings.skin = "modern"`, added last so positional callers hold.
 - `ToolboxRepository.kt`: `setSkin`, plus a `SKIN=` line when saving and loading.
-  A missing or unknown value means Paper.
-- `Theme.kt`: `Skin`, the four entries and `LocalSkin`. `ToolboxTheme.*` keeps its
+  A missing or unknown value means Modern.
+- `Theme.kt`: `Skin`, the five entries and `LocalSkin`. `ToolboxTheme.*` keeps its
   names and reads from the skin, so screens do not all change at once. Text on the
   main button becomes a token instead of fixed white.
 - `Components.kt`: `Card`, `ChunkyButton`, `FilterChip`, `Tag`, `Kicker`,
@@ -81,12 +84,12 @@ Each stage ends with all tests passing and a build on the phone to try.
 7. Wording: "1 ingredient", no empty Steps heading, "Tomorrow" in full.
 8. Check that the keyboard never hides the field being typed in or Save. Fix if so.
 
-### Stage 2: Skins, with Paper as default
+### Stage 2: Skins, with Modern as default
 
 1. Save and load the skin.
-2. Move the shared components and screens onto skin values with Classic only.
-   Compare before and after screenshots: Classic must look the same.
-3. Add Paper, make it the default, add the picker to Settings.
+2. Move the shared components and screens onto skin values with 8bitstack only.
+   Compare before and after screenshots: 8bitstack must look the same.
+3. Add Modern, make it the default, add the picker to Settings.
 
 ### Stage 3: The recipe book on top
 
@@ -108,15 +111,16 @@ Everything flows one way: **recipe book, meal plan, shopping list, fridge**.
 
 The iPhone app keeps its own Home.
 
-### Stage 4: Cookbook and Jars
+### Stage 4: Paper, Cookbook and Jars
 
-1. Cookbook.
-2. Jars, including the shelf of ingredients.
+1. Paper.
+2. Cookbook.
+3. Jars, including the shelf of ingredients.
 
 ## Checks
 
 - Shared tests first: skin saves and reloads, old data without a skin loads as
-  Paper with everything else intact, unknown skin falls back to Paper, adding a
+  Modern with everything else intact, unknown skin falls back to Modern, adding a
   recipe reports how many ingredients were added.
 - A test over every skin, light and dark: main text and button text reach a
   contrast of 4.5 to 1.
