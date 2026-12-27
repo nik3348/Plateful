@@ -18,6 +18,8 @@ import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,14 +40,19 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import kotlin.math.roundToInt
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -462,7 +469,7 @@ fun TextInput(
 
     Box(
         modifier = modifier
-            .onFocusChanged { isFocused = it.isFocused }
+            .onFocusChanged { isFocused = it.hasFocus } // the field inside has the focus, not this box
             .border(
                 ToolboxTheme.stroke(1.5.dp),
                 if (isFocused) ToolboxTheme.activePalette.primary else ToolboxTheme.outline,
@@ -485,6 +492,7 @@ fun TextInput(
                 fontSize = 15.sp,
                 color = ToolboxTheme.ink
             ),
+            cursorBrush = SolidColor(ToolboxTheme.ink), // black by default, which dark mode hides
             keyboardOptions = keyboardOptions,
             keyboardActions = keyboardActions,
             singleLine = singleLine,
@@ -640,25 +648,37 @@ fun Sheet(
     // Scrim disappears fluidly as sheet moves down
     val scrimAlpha = (1f - progress.value.coerceIn(0f, 1f)) * 0.4f
 
-    // Popup gives the sheet its own window layer so the scrim covers the
-    // tab bar too; focusable so text fields get the IME and back dismisses
-    Popup(
+    // A dialog has its own window, so the scrim covers the tab bar too. Unlike a popup it is told
+    // where the keyboard is, so the sheet can sit on top of it.
+    Dialog(
         onDismissRequest = requestClose,
-        properties = PopupProperties(focusable = true)
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
+    val view = LocalView.current
+    val dark = LocalDarkMode.current
+    SideEffect {
+        val window = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
+        window.setDimAmount(0f) // the scrim below does this
+        window.setWindowAnimations(0) // and the sheet slides by itself
+        WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !dark
+    }
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(ToolboxTheme.scrim.copy(alpha = scrimAlpha))
             .pointerInput(Unit) {
                 detectTapGestures(onTap = { requestClose() })
-            },
+            }
+            .statusBarsPadding()
+            .imePadding(),
         contentAlignment = Alignment.BottomCenter
     ) {
+        // With the keyboard up there is little room, so the sheet may use nearly all of it
+        val keyboardUp = WindowInsets.ime.getBottom(LocalDensity.current) > 0
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = maxHeight * 0.85f)
+                .heightIn(max = if (keyboardUp) maxHeight - 8.dp else maxHeight * 0.85f)
                 .onSizeChanged { sheetHeightPx = it.height }
                 // Until measured, push the sheet far offscreen so it never flashes
                 .offset {
@@ -692,6 +712,7 @@ fun Sheet(
                 .pointerInput(Unit) {
                     detectTapGestures(onTap = { /* Prevent clicks through sheet */ })
                 }
+                .navigationBarsPadding()
                 .padding(horizontal = 20.dp, vertical = 12.dp)
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
@@ -738,6 +759,19 @@ fun Sheet(
             },
             onDismiss = { confirmDiscard = false }
         )
+    }
+}
+
+/** A form in a [Sheet]: the fields scroll, and Cancel and Save stay in view above the keyboard. */
+@Composable
+fun SheetForm(onSave: () -> Unit, canSave: Boolean, fields: @Composable ColumnScope.() -> Unit) {
+    val sheet = LocalSheetGuard.current
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), content = fields)
+        Row(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ChunkyButton(onClick = { sheet.close() }, text = "Cancel", variant = "outline", modifier = Modifier.weight(1f))
+            ChunkyButton(onClick = onSave, text = "Save", modifier = Modifier.weight(1f), enabled = canSave)
+        }
     }
 }
 

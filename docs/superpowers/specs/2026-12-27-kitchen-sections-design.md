@@ -48,6 +48,7 @@ SPICE RACK                                2
 
 - The tab, home widget and search heading say "Kitchen". The internal tab id stays `fridge`, so notification links keep working.
 - All groups items by section, in the user's order, and hides empty sections. Choosing a section shows only that one, even when empty.
+- Under All, tapping a section's heading collapses it to that heading and its count, and tapping again opens it. This is remembered.
 - Within a section, dated items come first, soonest on top, then by name, as today.
 - Add starts in the chosen section, or in the first section when All is chosen.
 - Quantity is optional. Left blank, it stays blank and is not shown.

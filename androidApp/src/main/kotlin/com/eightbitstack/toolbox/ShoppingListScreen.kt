@@ -332,7 +332,7 @@ fun ShoppingItemForm(
     val changed = name != (initial?.name ?: "") || qty != (initial?.qty ?: "") // read here, not in SideEffect, so edits are tracked
     SideEffect { sheet.changed = changed }
 
-    Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+    SheetForm(onSave = { onSave(name, qty) }, canSave = canSave) {
         Field(label = "Item") {
             TextInput(
                 value = name,
@@ -352,17 +352,5 @@ fun ShoppingItemForm(
                 keyboardActions = KeyboardActions(onDone = { if (canSave) onSave(name, qty) })
             )
         }
-
-        Spacer(modifier = Modifier.height(18.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-            ChunkyButton(onClick = { sheet.close() }, text = "Cancel", variant = "outline", modifier = Modifier.weight(1f))
-            ChunkyButton(
-                onClick = { onSave(name, qty) },
-                text = "Save",
-                modifier = Modifier.weight(1f),
-                enabled = canSave
-            )
-        }
-        Spacer(modifier = Modifier.height(8.dp))
     }
 }

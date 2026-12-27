@@ -284,6 +284,7 @@ fun App(
                         onUsed = useFridgeItem,
                         onBuyAgain = buyAgain,
                         onSetLow = ::setLow,
+                        onSetCollapsed = { id, collapsed -> repository.setCollapsed(id, collapsed) },
                         onAddSection = { repository.addSection(it) },
                         onRenameSection = { id, name -> repository.renameSection(id, name) },
                         onMoveSection = { id, index -> repository.moveSection(id, index) },

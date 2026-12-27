@@ -35,7 +35,7 @@ fun EditSections(
     val changed = newName.isNotBlank() || state.sections.any { it.id == renaming && it.name != renameText }
     SideEffect { sheet.changed = changed }
 
-    Column(modifier = Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState())) {
+    Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
         state.sections.forEachIndexed { index, section ->
             key(section.id) {
                 if (renaming == section.id) {

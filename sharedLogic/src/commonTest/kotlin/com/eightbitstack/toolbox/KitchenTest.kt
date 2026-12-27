@@ -313,4 +313,19 @@ class KitchenTest {
         assertEquals(1, result.added)
         assertEquals(listOf("Oats"), result.atHome.map { it.ingredient.name })
     }
+
+    @Test
+    fun collapsedSectionsStayCollapsed() {
+        repo.setCollapsed("pantry", true)
+        repo.renameSection("pantry", "Dry cupboard")
+        assertEquals(listOf("pantry"), ToolboxRepository(storage).state.sections.filter { it.collapsed }.map { it.id })
+        repo.setCollapsed("pantry", false)
+        assertTrue(ToolboxRepository(storage).state.sections.none { it.collapsed })
+    }
+
+    @Test
+    fun sectionsSavedBeforeCollapsingAreOpen() {
+        storage.saveString("toolbox-state-v1", "[SECTIONS]\nfridge|Fridge\n")
+        assertEquals(listOf(KitchenSection("fridge", "Fridge")), ToolboxRepository(storage).state.sections)
+    }
 }

@@ -23,7 +23,8 @@ data class FridgeItem(
 /** A place the user keeps food, such as a freezer or a spice rack. */
 data class KitchenSection(
     val id: String,
-    val name: String
+    val name: String,
+    val collapsed: Boolean = false // on the Kitchen screen, only its heading shows
 )
 
 data class ShoppingListItem(

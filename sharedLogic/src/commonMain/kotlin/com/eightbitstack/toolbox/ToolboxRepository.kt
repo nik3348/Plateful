@@ -191,6 +191,10 @@ class ToolboxRepository(private val storage: StorageProvider = KeyValueStorage()
     private fun isFreeSectionName(name: String, ownId: String?): Boolean =
         name.isNotBlank() && state.sections.none { it.id != ownId && it.name.equals(name.trim(), ignoreCase = true) }
 
+    fun setCollapsed(id: String, collapsed: Boolean) {
+        state = state.copy(sections = state.sections.map { if (it.id == id) it.copy(collapsed = collapsed) else it })
+    }
+
     fun moveSection(id: String, index: Int) {
         val section = state.sections.firstOrNull { it.id == id } ?: return
         val others = state.sections - section
@@ -555,7 +559,7 @@ class ToolboxRepository(private val storage: StorageProvider = KeyValueStorage()
         }
         sb.append("[SECTIONS]\n")
         for (section in s.sections) {
-            sb.append(escape(section.id)).append("|").append(escape(section.name)).append("\n")
+            sb.append(escape(section.id)).append("|").append(escape(section.name)).append("|").append(section.collapsed).append("\n")
         }
         sb.append("[PLACES]\n")
         for ((key, sectionId) in s.places) {
@@ -681,7 +685,9 @@ class ToolboxRepository(private val storage: StorageProvider = KeyValueStorage()
                 }
             } else if (section == "[SECTIONS]") {
                 val parts = trimmed.split("|")
-                if (parts.size >= 2) sections.add(KitchenSection(unescape(parts[0]), unescape(parts[1])))
+                if (parts.size >= 2) {
+                    sections.add(KitchenSection(unescape(parts[0]), unescape(parts[1]), parts.getOrNull(2).toBoolean()))
+                }
             } else if (section == "[PLACES]") {
                 val parts = trimmed.split("|")
                 if (parts.size >= 2) places[unescape(parts[1])] = unescape(parts[0])

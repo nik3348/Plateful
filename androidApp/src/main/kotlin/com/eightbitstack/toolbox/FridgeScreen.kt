@@ -15,6 +15,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -35,6 +38,7 @@ fun FridgeScreen(
     onUsed: (String) -> Unit,
     onBuyAgain: (String) -> Unit,
     onSetLow: (id: String, low: Boolean) -> Unit,
+    onSetCollapsed: (id: String, collapsed: Boolean) -> Unit,
     onAddSection: (String) -> Boolean,
     onRenameSection: (id: String, name: String) -> Boolean,
     onMoveSection: (id: String, index: Int) -> Unit,
@@ -100,14 +104,27 @@ fun FridgeScreen(
             val shown = if (chosen == null) state.sections else listOf(chosen)
             items(shown.filter { state.itemsIn(it.id).isNotEmpty() }, key = { it.id }) { section ->
                 val items = state.itemsIn(section.id)
-                Column(modifier = Modifier.padding(bottom = 14.dp)) {
+                val open = chosen != null || !section.collapsed
+                Column(modifier = Modifier.padding(bottom = if (open) 14.dp else 0.dp)) {
                     if (chosen == null) {
-                        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(onClickLabel = if (open) "Collapse" else "Expand", role = Role.Button) {
+                                    onSetCollapsed(section.id, open)
+                                }
+                                .semantics { stateDescription = if (open) "Expanded" else "Collapsed" }
+                                .heightIn(min = 48.dp)
+                                .padding(horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            GlyphIcon(if (open) Glyph.DOWN else Glyph.RIGHT, size = 16.dp)
                             Kicker(text = section.name, color = ToolboxTheme.inkMute, modifier = Modifier.weight(1f))
                             Kicker(text = "${items.size}", color = ToolboxTheme.inkMute)
                         }
                     }
-                    Column(modifier = Modifier.fillMaxWidth().cardFrame()) {
+                    if (open) Column(modifier = Modifier.fillMaxWidth().cardFrame()) {
                         items.forEachIndexed { index, item ->
                             key(item.id) {
                                 val expanded = expandedId == item.id
@@ -268,7 +285,7 @@ private fun FridgeForm(
     val changed = listOf(name, qty, date, location) != start // read here, not in SideEffect, so edits are tracked
     SideEffect { sheet.changed = changed }
 
-    Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+    SheetForm(onSave = save, canSave = canSave) {
         Field(label = "Item") {
             TextInput(
                 value = name,
@@ -296,10 +313,5 @@ private fun FridgeForm(
                 if (date.isNotEmpty()) ChunkyButton(onClick = { date = "" }, text = "Clear", variant = "ghost", size = "sm")
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-            ChunkyButton(onClick = { sheet.close() }, text = "Cancel", variant = "outline", modifier = Modifier.weight(1f))
-            ChunkyButton(onClick = save, text = "Save", modifier = Modifier.weight(1f), enabled = canSave)
-        }
-        Spacer(modifier = Modifier.height(8.dp))
     }
 }

@@ -455,7 +455,7 @@ fun ReminderForm(
     val changed = listOf(title, time, mode, repeat) != start // read here, not in SideEffect, so edits are tracked
     SideEffect { sheet.changed = changed }
 
-    Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+    SheetForm(onSave = { onSave(title, time, repeat, mode) }, canSave = canSave) {
         Field(label = "What") {
             TextInput(value = title, onChange = { title = it }, placeholder = "Water plants", autoFocus = true)
         }
@@ -517,17 +517,5 @@ fun ReminderForm(
                 }
             }
         }
-
-        Spacer(modifier = Modifier.height(18.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-            ChunkyButton(onClick = { sheet.close() }, text = "Cancel", variant = "outline", modifier = Modifier.weight(1f))
-            ChunkyButton(
-                onClick = { onSave(title, time, repeat, mode) },
-                text = "Save",
-                modifier = Modifier.weight(1f),
-                enabled = canSave
-            )
-        }
-        Spacer(modifier = Modifier.height(8.dp))
     }
 }
