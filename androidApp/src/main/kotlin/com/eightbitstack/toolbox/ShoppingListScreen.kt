@@ -26,7 +26,9 @@ fun ShoppingListScreen(
     onToggleItem: (String) -> Unit,
     onDeleteItem: (String) -> Unit,
     onClearChecked: () -> Unit,
-    onCheckedToFridge: () -> Unit,
+    putAwayOpen: Boolean,
+    onPutAwayOpen: (Boolean) -> Unit,
+    onPutAway: (Map<String, String>) -> Unit,
     openRequest: OpenRequest?,
     onOpenHandled: () -> Unit
 ) {
@@ -81,7 +83,7 @@ fun ShoppingListScreen(
                         if (checkedItems.isNotEmpty()) {
                             Row {
                                 ChunkyButton(onClick = onClearChecked, text = "Clear", variant = "ghost", size = "sm")
-                                ChunkyButton(onClick = onCheckedToFridge, text = "To fridge", variant = "outline", size = "sm")
+                                ChunkyButton(onClick = { onPutAwayOpen(true) }, text = "Put away", variant = "outline", size = "sm")
                             }
                         }
                     }
@@ -173,6 +175,50 @@ fun ShoppingListScreen(
                     editFor = null
                 }
             )
+        }
+
+        // The connector may take away the last ticked item
+        LaunchedEffect(putAwayOpen, checkedItems.isEmpty()) {
+            if (putAwayOpen && checkedItems.isEmpty()) onPutAwayOpen(false)
+        }
+        Sheet(open = putAwayOpen && checkedItems.isNotEmpty(), onClose = { onPutAwayOpen(false) }, title = "Put away") {
+            PutAwayForm(state) {
+                onPutAway(it)
+                onPutAwayOpen(false)
+            }
+        }
+    }
+}
+
+/** A section for each ticked item, starting with where it was last kept. */
+@Composable
+private fun PutAwayForm(state: ToolboxState, onSave: (Map<String, String>) -> Unit) {
+    // Kept as they were while the sheet slides away after saving
+    var shown by remember { mutableStateOf(state) }
+    SideEffect { if (state.shoppingList.any { it.checked }) shown = state }
+    val ticked = shown.shoppingList.filter { it.checked }
+
+    var picked by remember { mutableStateOf(emptyMap<String, String>()) }
+    fun sectionOf(item: ShoppingListItem) =
+        picked[item.id]?.takeIf { id -> shown.sections.any { it.id == id } } ?: shown.sectionFor(item.name).id
+
+    val sheet = LocalSheetGuard.current
+    val changed = picked.isNotEmpty()
+    SideEffect { sheet.changed = changed }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            ticked.forEach { item ->
+                key(item.id) {
+                    Text(text = item.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = ToolboxTheme.ink)
+                    SectionChips(shown.sections, selected = sectionOf(item)) { picked = picked + (item.id to it) }
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+            }
+        }
+        Row(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ChunkyButton(onClick = { sheet.close() }, text = "Cancel", variant = "outline", modifier = Modifier.weight(1f))
+            ChunkyButton(onClick = { onSave(ticked.associate { it.id to sectionOf(it) }) }, text = "Save", modifier = Modifier.weight(1f))
         }
     }
 }

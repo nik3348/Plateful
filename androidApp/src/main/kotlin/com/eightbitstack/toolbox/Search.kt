@@ -12,7 +12,7 @@ enum class Feature(val label: String) {
 }
 
 enum class ActionId {
-    NEW_RECIPE, OPEN_PLAN, OPEN_CALENDAR, PLAN_TO_LIST, NEW_SHOPPING, CLEAR_TICKED, TICKED_TO_FRIDGE,
+    NEW_RECIPE, OPEN_PLAN, OPEN_CALENDAR, PLAN_TO_LIST, NEW_SHOPPING, CLEAR_TICKED, PUT_AWAY,
     NEW_FRIDGE, NEW_REMINDER, QUIET_HOURS, DARK_MODE, OPEN_SETTINGS
 }
 
@@ -31,7 +31,7 @@ private fun appActions(state: ToolboxState): List<AppAction> = buildList {
     add(AppAction(ActionId.PLAN_TO_LIST, Feature.PLAN, "Add planned meals to shopping list", "week ingredients"))
     add(AppAction(ActionId.NEW_SHOPPING, Feature.SHOPPING, "Add to shopping list", "new buy item"))
     if (state.shoppingList.any { it.checked }) {
-        add(AppAction(ActionId.TICKED_TO_FRIDGE, Feature.SHOPPING, "Move ticked items to fridge", "checked bought"))
+        add(AppAction(ActionId.PUT_AWAY, Feature.SHOPPING, "Put away ticked items", "checked bought move fridge kitchen"))
         add(AppAction(ActionId.CLEAR_TICKED, Feature.SHOPPING, "Clear ticked items", "checked delete remove"))
     }
     add(AppAction(ActionId.NEW_FRIDGE, Feature.FRIDGE, "Add to kitchen", "new item food fridge freezer pantry spice"))

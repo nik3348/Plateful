@@ -72,7 +72,10 @@ class SearchTest {
     fun tickedItemActionsNeedATickedItem() {
         assertFalse(ActionId.CLEAR_TICKED in actions(""))
         val ticked = state.copy(shoppingList = state.shoppingList.map { it.copy(checked = true) })
-        assertTrue(actions("", ticked).containsAll(listOf(ActionId.CLEAR_TICKED, ActionId.TICKED_TO_FRIDGE)))
+        assertTrue(actions("", ticked).containsAll(listOf(ActionId.CLEAR_TICKED, ActionId.PUT_AWAY)))
+        assertFalse(ActionId.PUT_AWAY in actions(""))
+        val label = search(ticked, "put away", today).single().actions.single { it.id == ActionId.PUT_AWAY }.label
+        assertEquals("Put away ticked items", label)
     }
 
     @Test

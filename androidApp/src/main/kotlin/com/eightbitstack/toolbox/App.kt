@@ -100,16 +100,20 @@ fun App(
     var openRequest by remember { mutableStateOf<OpenRequest?>(null) }
     var searchQuery by remember { mutableStateOf("") }
     var calendarDay by remember { mutableStateOf(LocalDate.now()) }
+    var putAwayOpen by remember { mutableStateOf(false) }
     fun switchTab(tab: String) {
+        putAwayOpen = false
         history = emptyList()
         searchQuery = ""
         activeTab = tab
     }
     fun goTo(tab: String) {
+        putAwayOpen = false
         history = history + activeTab
         activeTab = tab
     }
     fun back() {
+        putAwayOpen = false
         activeTab = history.lastOrNull() ?: "home"
         history = history.dropLast(1)
     }
@@ -124,7 +128,6 @@ fun App(
     BackHandler(enabled = activeTab != "home" || history.isNotEmpty()) { back() }
 
     val clearChecked = { undoable("Checked items cleared") { repository.clearCheckedShoppingItems() } }
-    val checkedToFridge = { undoable("Moved to fridge") { repository.purchaseCheckedShoppingItems("fridge", "") } }
     val sendWeekToList = { addToList { repository.sendPlannedMealsToShoppingList() } }
     val addToPlan = { id: String, date: String, slot: String -> undoable("Added to plan") { repository.setMealSlot(date, slot, id) } }
     val useFridgeItem = { id: String -> undoable("Removed from kitchen") { repository.consumeFridge(id) } }
@@ -147,7 +150,10 @@ fun App(
         ActionId.PLAN_TO_LIST -> sendWeekToList()
         ActionId.NEW_SHOPPING -> openItem("shopping", null)
         ActionId.CLEAR_TICKED -> clearChecked()
-        ActionId.TICKED_TO_FRIDGE -> checkedToFridge()
+        ActionId.PUT_AWAY -> {
+            goTo("shopping")
+            putAwayOpen = true
+        }
         ActionId.NEW_FRIDGE -> openItem("fridge", null)
         ActionId.NEW_REMINDER -> openItem("reminders", null)
         ActionId.QUIET_HOURS -> repository.setQuiet(!repository.state.quietHoursOn)
@@ -238,7 +244,9 @@ fun App(
                         onToggleItem = { repository.toggleShoppingItem(it) },
                         onDeleteItem = { undoable("Item deleted") { repository.deleteShoppingItem(it) } },
                         onClearChecked = clearChecked,
-                        onCheckedToFridge = checkedToFridge,
+                        putAwayOpen = putAwayOpen,
+                        onPutAwayOpen = { putAwayOpen = it },
+                        onPutAway = { undoable("Put away") { repository.putAway(it) } },
                         openRequest = openRequest,
                         onOpenHandled = { openRequest = null }
                     )
