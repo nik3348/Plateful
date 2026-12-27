@@ -20,7 +20,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 
 // One instance per process: each keeps the whole state in memory, so a second writer
@@ -78,6 +81,16 @@ fun App(
     LifecycleResumeEffect(repository) {
         repository.rolloverIfNeeded()
         onPauseOrDispose {}
+    }
+
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (Connector.enabled) {
+                Connector.sync(appContext)
+                delay(10_000)
+            }
+        }
     }
 
     var activeTab by remember { mutableStateOf("home") } // home is the recipe book

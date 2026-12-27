@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.androidApplication)
@@ -11,6 +12,13 @@ kotlin {
         jvmTarget = JvmTarget.JVM_11
     }
 }
+
+// Written by `./toolbox setup`. Without it the app is built with the connector off.
+val connector = Properties().apply {
+    providers.fileContents(rootProject.layout.projectDirectory.file("connector.properties")).asText.orNull
+        ?.let { load(it.reader()) }
+}
+
 dependencies {
     implementation(projects.sharedLogic)
 
@@ -42,6 +50,11 @@ android {
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 1
         versionName = "1.0"
+        buildConfigField("String", "CONNECTOR_URL", "\"${connector.getProperty("url", "")}\"")
+        buildConfigField("String", "CONNECTOR_TOKEN", "\"${connector.getProperty("token", "")}\"")
+    }
+    buildFeatures {
+        buildConfig = true
     }
     packaging {
         resources {

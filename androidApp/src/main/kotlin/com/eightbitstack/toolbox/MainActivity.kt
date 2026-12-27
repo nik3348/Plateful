@@ -27,6 +27,7 @@ class MainActivity : ComponentActivity() {
         requestedTab.value = intent?.getStringExtra("navTo")
 
         ReminderNotifications.ensureChannels(this)
+        ConnectorJob.schedule(this)
         if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
             android.content.pm.PackageManager.PERMISSION_GRANTED
         ) {
