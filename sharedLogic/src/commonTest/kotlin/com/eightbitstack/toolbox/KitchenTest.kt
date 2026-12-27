@@ -128,4 +128,101 @@ class KitchenTest {
         repo.updateFridge(cumin.id, "Cumin", "", "", "spices")
         assertEquals("spices", repo.state.sectionFor("cumins").id)
     }
+
+    private fun ticked(name: String, qty: String = ""): String {
+        repo.addShoppingItem(name, qty)
+        val id = repo.state.shoppingList.last().id
+        repo.toggleShoppingItem(id)
+        return id
+    }
+
+    private fun listed(name: String) = repo.state.shoppingList.filter { it.name == name }
+
+    @Test
+    fun runningLowAddsToTheListOnce() {
+        val paprika = add("Paprika", "spices")
+        repo.setLow(paprika.id, true)
+        assertEquals(paprika.copy(low = true), item(paprika.id))
+        assertEquals(listOf("1" to false), listed("Paprika").map { it.qty to it.checked })
+        val list = repo.state.shoppingList
+        repo.setLow(paprika.id, true)
+        assertEquals(list, repo.state.shoppingList)
+        repo.setLow(paprika.id, false)
+        assertEquals(paprika, item(paprika.id))
+        assertEquals(list, repo.state.shoppingList)
+    }
+
+    @Test
+    fun runningLowSkipsWhatIsAlreadyListedEvenTicked() {
+        ticked("paprikas")
+        repo.addShoppingItem("cumin", "1")
+        val list = repo.state.shoppingList
+        repo.setLow(add("Paprika", "spices").id, true)
+        repo.setLow(add("Cumin", "spices").id, true)
+        assertEquals(list, repo.state.shoppingList)
+    }
+
+    @Test
+    fun lowSurvivesReloadAndEdits() {
+        val paprika = add("Paprika", "spices")
+        repo.setLow(paprika.id, true)
+        repo.updateFridge(paprika.id, "Smoked paprika", "1 jar", "", "pantry")
+        assertTrue(item(paprika.id).low)
+        assertTrue(ToolboxRepository(storage).state.fridge.last().low)
+    }
+
+    @Test
+    fun putAwayUsesEachPickedSection() {
+        val soy = ticked("Soy sauce", "3 Tbsp")
+        val oats = ticked("Oats", "2 bags")
+        repo.addShoppingItem("Limes", "3")
+        repo.putAway(mapOf(soy to "pantry", oats to "fridge"))
+        assertEquals(
+            listOf(Triple("Soy sauce", "", "pantry"), Triple("Oats", "", "fridge")),
+            repo.state.fridge.takeLast(2).map { Triple(it.name, it.qty + it.expiry, it.location) }
+        )
+        assertTrue(repo.state.shoppingList.none { it.id == soy || it.id == oats })
+        assertEquals(1, listed("Limes").size)
+        assertEquals("pantry", repo.state.sectionFor("soy sauce").id)
+    }
+
+    @Test
+    fun putAwayRefreshesALowItem() {
+        val paprika = add("Paprika", "pantry", "1 jar", "2027-01-01")
+        repo.setLow(paprika.id, true)
+        val bought = listed("Paprika").single().id
+        repo.toggleShoppingItem(bought)
+        val size = repo.state.fridge.size
+        repo.putAway(mapOf(bought to "spices"))
+        assertEquals(size, repo.state.fridge.size)
+        assertEquals(FridgeItem(paprika.id, "Paprika", "", "", "spices"), item(paprika.id))
+    }
+
+    @Test
+    fun putAwayAddsBesideAnItemThatIsNotLow() {
+        val milk = repo.state.fridge.first { it.name == "Milk" }
+        repo.putAway(mapOf(ticked("Milk") to "fridge"))
+        assertEquals(2, repo.state.fridge.count { it.name == "Milk" })
+        assertEquals(milk, item(milk.id))
+    }
+
+    @Test
+    fun putAwaySkipsItemsThatChangedMeanwhile() {
+        val deleted = ticked("Oats")
+        val unticked = ticked("Limes")
+        val kept = ticked("Rice")
+        val notPicked = ticked("Tea")
+        repo.deleteShoppingItem(deleted)
+        repo.toggleShoppingItem(unticked)
+        val shelf = repo.state.fridge.size
+        repo.putAway(listOf(deleted, unticked, kept).associateWith { "pantry" })
+        assertEquals(listOf("Rice"), repo.state.fridge.drop(shelf).map { it.name })
+        assertEquals(listOf(unticked, notPicked), repo.state.shoppingList.takeLast(2).map { it.id })
+    }
+
+    @Test
+    fun buyAgainWithoutAQuantityListsOne() {
+        repo.restockFridgeItem(add("Cumin", "spices").id)
+        assertEquals("1", listed("Cumin").single().qty)
+    }
 }

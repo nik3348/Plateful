@@ -134,6 +134,40 @@ class ToolboxRepository(private val storage: StorageProvider = KeyValueStorage()
         state = state.stock(name, qty, expiry, location)
     }
 
+    /** Marks an item as running low, which also puts it on the shopping list unless it is there already. */
+    fun setLow(id: String, low: Boolean) {
+        val item = state.fridge.firstOrNull { it.id == id } ?: return
+        val key = nameKey(item.name)
+        val toBuy = if (low && state.shoppingList.none { nameKey(it.name) == key }) {
+            listOf(ShoppingListItem("s_" + getUniqueId(), item.name, item.qty.ifBlank { "1" }, checked = false))
+        } else {
+            emptyList()
+        }
+        state = state.copy(
+            fridge = state.fridge.map { if (it.id == id) it.copy(low = low) else it },
+            shoppingList = state.shoppingList + toBuy
+        )
+    }
+
+    /** Moves ticked shopping items into the kitchen. [sections] maps shopping item ids to section
+     *  ids; anything no longer ticked is skipped. The quantity is left out, because on the list it
+     *  says what a recipe needs rather than what was bought. */
+    fun putAway(sections: Map<String, String>) {
+        val bought = state.shoppingList.filter { it.checked && it.id in sections }
+        if (bought.isEmpty()) return
+        state = bought.fold(state) { next, item -> next.stockBought(item.name, "", "", sections.getValue(item.id)) }
+            .copy(shoppingList = state.shoppingList - bought.toSet())
+    }
+
+    /** Refreshes an item that was running low, or adds a new one. */
+    private fun ToolboxState.stockBought(name: String, qty: String, expiry: String, location: String): ToolboxState {
+        val key = nameKey(name)
+        val low = fridge.firstOrNull { it.low && nameKey(it.name) == key } ?: return stock(name, qty, expiry, location)
+        val section = sectionOrFirst(location).id
+        val fresh = low.copy(qty = qty, expiry = expiry, location = section, low = false)
+        return copy(fridge = fridge.map { if (it.id == low.id) fresh else it }, places = places + (key to section))
+    }
+
     private fun ToolboxState.stock(name: String, qty: String, expiry: String, location: String): ToolboxState {
         val section = sectionOrFirst(location).id
         val item = FridgeItem("f_" + getUniqueId(), name, qty, expiry, section)
@@ -247,21 +281,21 @@ class ToolboxRepository(private val storage: StorageProvider = KeyValueStorage()
         val newList = if (alreadyListed) {
             state.shoppingList
         } else {
-            state.shoppingList + ShoppingListItem("s_" + getUniqueId(), item.name, item.qty, checked = false)
+            state.shoppingList + ShoppingListItem("s_" + getUniqueId(), item.name, item.qty.ifBlank { "1" }, checked = false)
         }
         state = state.copy(fridge = state.fridge.filter { it.id != id }, shoppingList = newList)
     }
 
     fun purchaseShoppingItem(itemId: String, location: String, expiry: String) {
         val item = state.shoppingList.firstOrNull { it.id == itemId } ?: return
-        state = state.stock(item.name, item.qty, expiry, location)
+        state = state.stockBought(item.name, item.qty, expiry, location)
             .copy(shoppingList = state.shoppingList.filter { it.id != itemId })
     }
 
     fun purchaseCheckedShoppingItems(location: String, expiry: String) {
         val checked = state.shoppingList.filter { it.checked }
         if (checked.isEmpty()) return
-        state = checked.fold(state) { next, item -> next.stock(item.name, item.qty, expiry, location) }
+        state = checked.fold(state) { next, item -> next.stockBought(item.name, item.qty, expiry, location) }
             .copy(shoppingList = state.shoppingList.filter { !it.checked })
     }
 
