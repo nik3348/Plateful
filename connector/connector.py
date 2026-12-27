@@ -1,6 +1,6 @@
 """Read and change the Toolbox app on the user's phone, over Tailscale.
 
-  ./toolbox show [recipes|plan|shopping|fridge|reminders|settings]
+  ./toolbox show [recipes|plan|shopping|sections|fridge|reminders|settings]
   ./toolbox '{"do": "add", "type": "shopping", "name": "Oat milk", "qty": "2"}'
   ./toolbox '[{...}, {...}]'   several changes, applied in order
   ./toolbox -              read the change or changes from standard input

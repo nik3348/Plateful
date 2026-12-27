@@ -190,6 +190,15 @@ class CommandsTest {
             """{"do":"edit","type":"reminder","match":"r1","name":"x","day":"mon"}""",
             """{"do":"add","type":"fridge","name":"x","expiry":"soon"}""",
             """{"do":"add","type":"fridge","name":"x","location":"shed"}""",
+            """{"do":"add","type":"fridge","name":"x","low":"yes"}""",
+            """{"do":"add","type":"section","name":"fridge"}""",
+            """{"do":"add","type":"section","name":"Shed","position":1}""",
+            """{"do":"edit","type":"section","match":"pantry"}""",
+            """{"do":"edit","type":"section","match":"pantry","name":"Freezer"}""",
+            """{"do":"edit","type":"section","match":"pantry","name":"Shed","position":0}""",
+            """{"do":"edit","type":"section","match":"pantry","position":99}""",
+            """{"do":"delete","type":"section","match":"pantry","moveTo":"pantry"}""",
+            """{"do":"delete","type":"recipe","match":"rc1","moveTo":"pantry"}""",
             """{"do":"plan","recipe":"rc1","date":"2026-02-30","slot":"dinner"}""",
             """{"do":"plan","recipe":"rc1","date":"2027-01-05","slot":"brunch"}""",
             """{"do":"to-list"}""",
@@ -201,11 +210,69 @@ class CommandsTest {
         ).forEach { refused(it) }
     }
 
+    private fun fridgeAt(location: String): String {
+        ok("""{"do":"add","type":"fridge","name":"x"$location}""")
+        return repo.state.fridge.last().location
+    }
+
+    @Test
+    fun fridgeTakesASectionByNameOrId() {
+        assertEquals("spices", fridgeAt(""","location":"spice RACK""""))
+        assertEquals("spices", fridgeAt(""","location":"spices""""))
+        repo.moveSection("pantry", 0)
+        assertEquals("pantry", fridgeAt(""))
+    }
+
+    @Test
+    fun aSectionNameWinsOverAnId() {
+        ok("""{"do":"edit","type":"section","match":"fridge","name":"Garage"}""")
+        ok("""{"do":"add","type":"section","name":"Fridge"}""")
+        val new = repo.state.sections.last().id
+        assertEquals(new, fridgeAt(""","location":"fridge""""))
+        ok("""{"do":"edit","type":"section","match":"fridge","name":"Cellar"}""")
+        assertEquals("Cellar", repo.state.sections.last().name)
+    }
+
+    @Test
+    fun fridgeTakesLow() {
+        ok("""{"do":"add","type":"fridge","name":"Cumin","location":"spices","low":true}""")
+        assertTrue(repo.state.fridge.last().low)
+        assertEquals("Cumin", repo.state.shoppingList.last().name)
+        ok("""{"do":"edit","type":"fridge","match":"cumin","low":false}""")
+        assertFalse(repo.state.fridge.last().low)
+        ok("""{"do":"edit","type":"fridge","match":"milk","low":true}""")
+        assertEquals("Milk", repo.state.shoppingList.last().name)
+    }
+
+    @Test
+    fun addsEditsDeletesSections() {
+        ok("""{"do":"add","type":"section","name":"Dry cupboard"}""")
+        assertEquals("Dry cupboard", repo.state.sections.last().name)
+        ok("""{"do":"edit","type":"section","match":"dry cupboard","name":"Cupboard","position":1}""")
+        assertEquals(listOf("Cupboard", "Fridge"), repo.state.sections.take(2).map { it.name })
+        ok("""{"do":"delete","type":"section","match":"Cupboard"}""")
+        assertEquals(DEFAULT_SECTIONS, repo.state.sections)
+    }
+
+    @Test
+    fun deletingAFullSectionNeedsMoveTo() {
+        assertTrue("moveTo" in refused("""{"do":"delete","type":"section","match":"Fridge"}"""))
+        ok("""{"do":"delete","type":"section","match":"Fridge","moveTo":"Freezer"}""")
+        assertTrue(repo.state.fridge.all { it.location == "freezer" })
+    }
+
+    @Test
+    fun theLastSectionCannotBeDeleted() {
+        listOf("freezer", "pantry", "spices").forEach { ok("""{"do":"delete","type":"section","match":"$it"}""") }
+        repo.state.fridge.forEach { repo.consumeFridge(it.id) }
+        refused("""{"do":"delete","type":"section","match":"fridge"}""")
+    }
+
     @Test
     fun snapshotHasEverything() {
         repo.toggleDone("r1")
         val s = JSONObject(snapshot(repo.state, "2027-01-05").toString())
-        assertEquals(setOf("today", "recipes", "plan", "shopping", "fridge", "reminders", "settings"), s.keys().asSequence().toSet())
+        assertEquals(setOf("today", "recipes", "plan", "shopping", "sections", "fridge", "reminders", "settings"), s.keys().asSequence().toSet())
         assertEquals("2027-01-05", s.getString("today"))
         val pasta = s.getJSONArray("recipes").getJSONObject(0)
         assertEquals("rc1", pasta.getString("id"))
@@ -214,7 +281,10 @@ class CommandsTest {
         val meal = s.getJSONArray("plan").getJSONObject(0)
         assertEquals(listOf("Creamy tomato pasta", "rc1"), listOf(meal.getString("recipe"), meal.getString("recipeId")))
         assertEquals("Bananas", s.getJSONArray("shopping").getJSONObject(0).getString("name"))
-        assertEquals("fridge", s.getJSONArray("fridge").getJSONObject(0).getString("location"))
+        val section = s.getJSONArray("sections").getJSONObject(0)
+        assertEquals(listOf("fridge", "Fridge"), listOf(section.getString("id"), section.getString("name")))
+        assertEquals("Fridge", s.getJSONArray("fridge").getJSONObject(0).getString("location"))
+        assertFalse(s.getJSONArray("fridge").getJSONObject(0).getBoolean("low"))
         assertTrue(s.getJSONArray("reminders").getJSONObject(0).getBoolean("done"))
         assertEquals("modern", s.getJSONObject("settings").getString("skin"))
     }

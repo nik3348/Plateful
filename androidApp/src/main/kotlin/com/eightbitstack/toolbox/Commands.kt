@@ -33,7 +33,8 @@ internal fun snapshot(state: ToolboxState, today: String): JSONObject = JSONObje
     .put("recipes", state.recipes.toJson { it.toJson() })
     .put("plan", state.mealPlan.toJson { it.toJson(state) })
     .put("shopping", state.shoppingList.toJson { it.toJson() })
-    .put("fridge", state.fridge.toJson { it.toJson() })
+    .put("sections", state.sections.toJson { it.toJson() })
+    .put("fridge", state.fridge.toJson { it.toJson(state) })
     .put("reminders", state.reminders.toJson { it.toJson(state) })
     .put(
         "settings", JSONObject()
@@ -50,10 +51,11 @@ internal fun snapshot(state: ToolboxState, today: String): JSONObject = JSONObje
 private val itemFields = mapOf(
     "recipe" to listOf("name", "ingredients", "steps"),
     "shopping" to listOf("name", "qty", "checked"),
-    "fridge" to listOf("name", "qty", "expiry", "location"),
+    "fridge" to listOf("name", "qty", "expiry", "location", "low"),
+    "section" to listOf("name", "position"),
     "reminder" to listOf("name", "time", "repeat", "day", "mode", "on", "done")
 )
-private val editOnly = listOf("checked", "on", "done")
+private val editOnly = listOf("checked", "on", "done", "position")
 
 private fun changeItem(repo: ToolboxRepository, action: String, c: JSONObject): String {
     val type = c.oneOf("type", itemFields.keys) ?: refuse("type is missing")
@@ -62,7 +64,7 @@ private fun changeItem(repo: ToolboxRepository, action: String, c: JSONObject): 
         listOf("do", "type") + when (action) {
             "add" -> fields - editOnly
             "edit" -> fields + "match"
-            else -> listOf("match")
+            else -> if (type == "section") listOf("match", "moveTo") else listOf("match")
         }
     )
     if (action == "edit" && fields.none { c.has(it) }) refuse("nothing to change")
@@ -70,6 +72,7 @@ private fun changeItem(repo: ToolboxRepository, action: String, c: JSONObject): 
         "recipe" -> changeRecipe(repo, action, c)
         "shopping" -> changeShopping(repo, action, c)
         "fridge" -> changeFridge(repo, action, c)
+        "section" -> changeSection(repo, action, c)
         else -> changeReminder(repo, action, c)
     }
 }
@@ -118,18 +121,45 @@ private fun changeFridge(repo: ToolboxRepository, action: String, c: JSONObject)
     val name = c.name(required = action == "add")
     val qty = c.text("qty")
     val expiry = if (c.text("expiry") == "") "" else c.date("expiry")
-    val location = c.oneOf("location", listOf("fridge", "freezer", "pantry"))
+    val location = if (c.has("location")) findSection(repo, c, "location").id else null
+    val low = c.flag("low")
     if (action == "add") {
-        repo.addFridge(name!!, qty.orEmpty(), expiry.orEmpty(), location ?: "fridge")
-        return "added ${repo.state.fridge.last().toJson()}"
+        repo.addFridge(name!!, qty.orEmpty(), expiry.orEmpty(), location ?: repo.state.sections.first().id)
+        if (low == true) repo.setLow(repo.state.fridge.last().id, true)
+        return "added ${repo.state.fridge.last().toJson(repo.state)}"
     }
     val old = find(repo.state.fridge, c, "match", { it.id }, { it.name })
     if (action == "delete") {
         repo.consumeFridge(old.id)
-        return "deleted ${old.toJson()}"
+        return "deleted ${old.toJson(repo.state)}"
     }
     repo.updateFridge(old.id, name ?: old.name, qty ?: old.qty, expiry ?: old.expiry, location ?: old.location)
-    return "changed to ${repo.state.fridge.first { it.id == old.id }.toJson()}"
+    if (low != null && low != old.low) repo.setLow(old.id, low)
+    return "changed to ${repo.state.fridge.first { it.id == old.id }.toJson(repo.state)}"
+}
+
+private fun changeSection(repo: ToolboxRepository, action: String, c: JSONObject): String {
+    val sections = repo.state.sections
+    val name = c.name(required = action == "add")
+    if (action == "add") {
+        if (!repo.addSection(name!!)) refuse("there is already a section called $name")
+        return "added ${repo.state.sections.last().toJson()}"
+    }
+    val old = findSection(repo, c, "match")
+    if (action == "delete") {
+        val moveTo = if (c.has("moveTo")) findSection(repo, c, "moveTo") else null
+        val items = repo.state.itemsIn(old.id)
+        if (sections.size == 1) refuse("the last section cannot be deleted")
+        if (moveTo == old) refuse("moveTo must be another section")
+        if (moveTo == null && items.isNotEmpty()) refuse("${old.name} holds ${plural(items.size, "item")}, say where they go with moveTo")
+        repo.deleteSection(old.id, moveTo?.id)
+        return "deleted ${old.toJson()}" + if (moveTo != null) " and moved ${plural(items.size, "item")} to ${moveTo.name}" else ""
+    }
+    val position = if (c.has("position")) c.get("position") as? Int ?: 0 else null
+    if (position != null && position !in 1..sections.size) refuse("position must be a whole number from 1 to ${sections.size}")
+    if (name != null && !repo.renameSection(old.id, name)) refuse("there is already a section called $name")
+    if (position != null) repo.moveSection(old.id, position - 1)
+    return "changed, the sections are now ${repo.state.sections.joinToString { it.name }}"
 }
 
 private fun changeReminder(repo: ToolboxRepository, action: String, c: JSONObject): String {
@@ -231,6 +261,13 @@ private fun changeSettings(repo: ToolboxRepository, c: JSONObject): String {
 private fun findRecipe(repo: ToolboxRepository, c: JSONObject, key: String) =
     find(repo.state.recipes, c, key, { it.id }, { it.name })
 
+/** Names win here: the id "fridge" outlives renaming that section, and another may take its name. */
+private fun findSection(repo: ToolboxRepository, c: JSONObject, key: String): KitchenSection {
+    val wanted = c.text(key)
+    return repo.state.sections.firstOrNull { it.name.equals(wanted, ignoreCase = true) }
+        ?: find(repo.state.sections, c, key, { it.id }, { it.name })
+}
+
 /** By id, or by exact name ignoring case. Anything less certain is refused, with candidates. */
 private fun <T> find(items: List<T>, c: JSONObject, key: String, id: (T) -> String, name: (T) -> String): T {
     val wanted = c.text(key)?.ifEmpty { null } ?: refuse("$key is missing")
@@ -319,8 +356,15 @@ private fun MealPlanEntry.toJson(state: ToolboxState) = JSONObject()
 
 private fun ShoppingListItem.toJson() = JSONObject().put("id", id).put("name", name).put("qty", qty).put("checked", checked)
 
-private fun FridgeItem.toJson() =
-    JSONObject().put("id", id).put("name", name).put("qty", qty).put("expiry", expiry).put("location", location)
+private fun KitchenSection.toJson() = JSONObject().put("id", id).put("name", name)
+
+private fun FridgeItem.toJson(state: ToolboxState) = JSONObject()
+    .put("id", id)
+    .put("name", name)
+    .put("qty", qty)
+    .put("expiry", expiry)
+    .put("location", state.sectionOf(this).name)
+    .put("low", low)
 
 private fun Reminder.toJson(state: ToolboxState) = JSONObject()
     .put("id", id)

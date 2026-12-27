@@ -23,7 +23,7 @@ cd iosApp && xcodebuild -project iosApp.xcodeproj -scheme iosApp -sdk iphonesimu
 
 ## Reading and changing the user's app
 
-When the user asks to add, change, remove or look up anything in their app (recipes, meal plan, shopping, fridge, reminders, settings), use `./toolbox`. The app collects changes over Tailscale: about every 10 seconds while open, and roughly every 15 minutes when closed. Commands are in the tables below; `./toolbox --help` lists the rest.
+When the user asks to add, change, remove or look up anything in their app (recipes, meal plan, shopping, kitchen items and sections, reminders, settings), use `./toolbox`. The app collects changes over Tailscale: about every 10 seconds while open, and roughly every 15 minutes when closed. Commands are in the tables below; `./toolbox --help` lists the rest.
 
 - Run `./toolbox show` first. Use its ids, and its `today` for dates: the phone may be in another time zone. Check its age, since the phone may have changed since.
 - Queue changes with `./toolbox '<json>'`: one object, or a list for several, applied in order. Use `./toolbox -` with the JSON on standard input when the text has quotes.
@@ -48,7 +48,8 @@ Omitted fields on `edit` stay as they are. `match` is an id or exact name.
 |---|---|
 | `recipe` | `name`, `ingredients` [{`name`, `qty`}], `steps` [text] |
 | `shopping` | `name`, `qty`, `checked` (edit only) |
-| `fridge` | `name`, `qty`, `expiry` (date or empty), `location`: fridge (default), freezer, pantry |
+| `fridge` (anything in the kitchen) | `name`, `qty`, `expiry` (date or empty), `location`: a section's name or id, the first section by default; `low`: true when running low, which also adds it to the shopping list |
+| `section` | `name`, `position` from 1 (edit only). `delete` also takes `moveTo`, a section, needed when it holds items |
 | `reminder` | `name`, `time` (required on add), `repeat`: empty, daily, weekdays, weekly, monthly; `day`: mon to sun for weekly, 1 to 31 for monthly, otherwise the day it is applied; `mode`: banner (default), badge, buzz, silent; `on`, `done` (edit only) |
 
 Dates are real `YYYY-MM-DD` dates, times `HH:MM`, slots breakfast, lunch or dinner.
@@ -69,6 +70,10 @@ There is also **`iosApp/`** (an Xcode project, not a Gradle module): a SwiftUI a
 `ToolboxRepository` (`sharedLogic`) owns the single source of truth (`ToolboxState`). It follows a reducer-like pattern: every mutation goes through an action method that replaces `state` via `copy()`, which triggers `saveState()` and notifies all registered `Listener` instances.
 
 `App.kt` registers a listener via `DisposableEffect` and drives the whole UI from a single `appState` variable. Screens receive slices of state as parameters and report actions back via lambdas — screens have no direct repository access.
+
+### Kitchen
+
+The Kitchen tab is still called `fridge` in code (tab id, `FridgeItem`, `state.fridge`). `FridgeItem.location` is the id of a `KitchenSection`, and `state.places` remembers where each item name last lived. `Kitchen.kt` (`sharedLogic`) holds the lookups: use `sectionOf`, `sectionFor`, `itemsIn` and `nameKey` rather than comparing locations or names directly.
 
 ### Persistence
 
