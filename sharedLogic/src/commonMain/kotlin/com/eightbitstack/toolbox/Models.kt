@@ -16,7 +16,14 @@ data class FridgeItem(
     val name: String,
     val qty: String,
     val expiry: String, // "YYYY-MM-DD"
-    val location: String // "fridge", "freezer", "pantry"
+    val location: String, // the id of a KitchenSection
+    val low: Boolean = false
+)
+
+/** A place the user keeps food, such as a freezer or a spice rack. */
+data class KitchenSection(
+    val id: String,
+    val name: String
 )
 
 data class ShoppingListItem(
@@ -118,5 +125,9 @@ data class ToolboxState(
     // conflict resolution (last-write-wins); 0 means "never stamped".
     val updatedAt: Long = 0,
     // Date (YYYY-MM-DD) the daily rollover last ran. Empty until the first run.
-    val lastRolloverDate: String = ""
+    val lastRolloverDate: String = "",
+    // In the user's order, and never empty
+    val sections: List<KitchenSection> = DEFAULT_SECTIONS,
+    // Where each item last lived: nameKey to section id. Kept after the item is used up.
+    val places: Map<String, String> = emptyMap()
 )

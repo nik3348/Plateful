@@ -122,16 +122,65 @@ class ToolboxRepository(private val storage: StorageProvider = KeyValueStorage()
     }
 
     fun updateFridge(id: String, name: String, qty: String, expiry: String, location: String) {
+        if (state.fridge.none { it.id == id }) return
+        val section = state.sectionOrFirst(location).id
         val newFridge = state.fridge.map {
-            if (it.id == id) it.copy(name = name, qty = qty, expiry = expiry, location = location) else it
+            if (it.id == id) it.copy(name = name, qty = qty, expiry = expiry, location = section) else it
         }
-        state = state.copy(fridge = newFridge)
+        state = state.copy(fridge = newFridge, places = state.places + (nameKey(name) to section))
     }
 
     fun addFridge(name: String, qty: String, expiry: String, location: String) {
-        val id = "f_" + getUniqueId()
-        val item = FridgeItem(id, name, qty, expiry, location)
-        state = state.copy(fridge = state.fridge + item)
+        state = state.stock(name, qty, expiry, location)
+    }
+
+    private fun ToolboxState.stock(name: String, qty: String, expiry: String, location: String): ToolboxState {
+        val section = sectionOrFirst(location).id
+        val item = FridgeItem("f_" + getUniqueId(), name, qty, expiry, section)
+        return copy(fridge = fridge + item, places = places + (nameKey(name) to section))
+    }
+
+    // --- Kitchen sections. These return false, and change nothing, when a rule is broken. ---
+
+    fun addSection(name: String): Boolean {
+        if (!isFreeSectionName(name, null)) return false
+        state = state.copy(sections = state.sections + KitchenSection("sec_" + getUniqueId(), name.trim()))
+        return true
+    }
+
+    fun renameSection(id: String, name: String): Boolean {
+        if (state.sections.none { it.id == id } || !isFreeSectionName(name, id)) return false
+        state = state.copy(sections = state.sections.map { if (it.id == id) it.copy(name = name.trim()) else it })
+        return true
+    }
+
+    private fun isFreeSectionName(name: String, ownId: String?): Boolean =
+        name.isNotBlank() && state.sections.none { it.id != ownId && it.name.equals(name.trim(), ignoreCase = true) }
+
+    fun moveSection(id: String, index: Int) {
+        val section = state.sections.firstOrNull { it.id == id } ?: return
+        val others = state.sections - section
+        val at = index.coerceIn(0, others.size)
+        state = state.copy(sections = others.take(at) + section + others.drop(at))
+    }
+
+    /** Items go to [moveTo], which is only optional when there are none. */
+    fun deleteSection(id: String, moveTo: String?): Boolean {
+        val others = state.sections.filter { it.id != id }
+        if (others.isEmpty() || others.size == state.sections.size) return false
+        if (moveTo != null && others.none { it.id == moveTo }) return false
+        val moving = state.itemsIn(id).map { it.id }.toSet()
+        if (moveTo == null && moving.isNotEmpty()) return false
+        state = state.copy(
+            sections = others,
+            fridge = state.fridge.map { if (moveTo != null && it.id in moving) it.copy(location = moveTo) else it },
+            places = if (moveTo == null) {
+                state.places.filterValues { it != id }
+            } else {
+                state.places.mapValues { if (it.value == id) moveTo else it.value }
+            }
+        )
+        return true
     }
 
     fun nudgeFromFridge(itemName: String) {
@@ -205,15 +254,15 @@ class ToolboxRepository(private val storage: StorageProvider = KeyValueStorage()
 
     fun purchaseShoppingItem(itemId: String, location: String, expiry: String) {
         val item = state.shoppingList.firstOrNull { it.id == itemId } ?: return
-        val newFridge = state.fridge + FridgeItem("f_" + getUniqueId(), item.name, item.qty, expiry, location)
-        state = state.copy(fridge = newFridge, shoppingList = state.shoppingList.filter { it.id != itemId })
+        state = state.stock(item.name, item.qty, expiry, location)
+            .copy(shoppingList = state.shoppingList.filter { it.id != itemId })
     }
 
     fun purchaseCheckedShoppingItems(location: String, expiry: String) {
         val checked = state.shoppingList.filter { it.checked }
         if (checked.isEmpty()) return
-        val newFridge = state.fridge + checked.map { FridgeItem("f_" + getUniqueId(), it.name, it.qty, expiry, location) }
-        state = state.copy(fridge = newFridge, shoppingList = state.shoppingList.filter { !it.checked })
+        state = checked.fold(state) { next, item -> next.stock(item.name, item.qty, expiry, location) }
+            .copy(shoppingList = state.shoppingList.filter { !it.checked })
     }
 
     fun addRecipe(name: String, ingredients: List<RecipeIngredient>, steps: List<String>) {
@@ -454,7 +503,16 @@ class ToolboxRepository(private val storage: StorageProvider = KeyValueStorage()
               .append(escape(f.name)).append("|")
               .append(escape(f.qty)).append("|")
               .append(escape(f.expiry)).append("|")
-              .append(escape(f.location)).append("\n")
+              .append(escape(f.location)).append("|")
+              .append(f.low).append("\n")
+        }
+        sb.append("[SECTIONS]\n")
+        for (section in s.sections) {
+            sb.append(escape(section.id)).append("|").append(escape(section.name)).append("\n")
+        }
+        sb.append("[PLACES]\n")
+        for ((key, sectionId) in s.places) {
+            sb.append(escape(sectionId)).append("|").append(escape(key)).append("\n")
         }
         sb.append("[SHOPPING]\n")
         for (sh in s.shoppingList) {
@@ -494,6 +552,8 @@ class ToolboxRepository(private val storage: StorageProvider = KeyValueStorage()
         var lastRolloverDate = ""
         val reminders = mutableListOf<Reminder>()
         val fridge = mutableListOf<FridgeItem>()
+        val sections = mutableListOf<KitchenSection>()
+        val places = mutableMapOf<String, String>()
         val shoppingList = mutableListOf<ShoppingListItem>()
         val recipes = mutableListOf<Recipe>()
         val mealPlan = mutableListOf<MealPlanEntry>()
@@ -567,10 +627,17 @@ class ToolboxRepository(private val storage: StorageProvider = KeyValueStorage()
                             name = unescape(parts[1]),
                             qty = unescape(parts[2]),
                             expiry = unescape(parts[3]),
-                            location = unescape(parts[4])
+                            location = unescape(parts[4]),
+                            low = parts.getOrNull(5).toBoolean()
                         )
                     )
                 }
+            } else if (section == "[SECTIONS]") {
+                val parts = trimmed.split("|")
+                if (parts.size >= 2) sections.add(KitchenSection(unescape(parts[0]), unescape(parts[1])))
+            } else if (section == "[PLACES]") {
+                val parts = trimmed.split("|")
+                if (parts.size >= 2) places[unescape(parts[1])] = unescape(parts[0])
             } else if (section == "[SHOPPING]") {
                 val parts = trimmed.split("|")
                 if (parts.size >= 4) {
@@ -622,6 +689,6 @@ class ToolboxRepository(private val storage: StorageProvider = KeyValueStorage()
                 }
             }
         }
-        return ToolboxState(quietHoursOn, reminders, doneIds, fridge, shoppingList, recipes, mealPlan, settings.copy(swipe = swipe), updatedAt, lastRolloverDate)
+        return ToolboxState(quietHoursOn, reminders, doneIds, fridge, shoppingList, recipes, mealPlan, settings.copy(swipe = swipe), updatedAt, lastRolloverDate, sections.ifEmpty { DEFAULT_SECTIONS }, places)
     }
 }

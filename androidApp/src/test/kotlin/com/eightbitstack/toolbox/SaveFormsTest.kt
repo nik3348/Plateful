@@ -55,4 +55,15 @@ class SaveFormsTest {
             listOf(s.recipes.last().name, s.shoppingList.last().name, s.fridge.last().name, s.reminders.last().title)
         )
     }
+
+    @Test
+    fun kitchenFormSurvivesASectionDeletedMeanwhile() {
+        repo.addFridge("Rice", "1 bag", "", "pantry")
+        val rice = repo.state.fridge.last()
+        repo.deleteSection("pantry", "freezer")
+        repo.saveFridgeForm(rice, rice.name, "2 bags", rice.expiry, rice.location)
+        assertEquals(rice.copy(qty = "2 bags", location = "freezer"), repo.state.fridge.last())
+        repo.saveFridgeForm(null, "Lentils", "", "", "pantry")
+        assertEquals("fridge", repo.state.fridge.last().location)
+    }
 }
