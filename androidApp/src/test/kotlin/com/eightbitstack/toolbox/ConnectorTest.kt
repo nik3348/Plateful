@@ -47,6 +47,13 @@ class ConnectorTest {
     }
 
     @Test
+    fun knowsTailscaleAddresses() {
+        fun check(address: String) = isTailscaleAddress(java.net.InetAddress.getByName(address))
+        listOf("100.64.0.1", "100.100.5.6", "100.127.255.254").forEach { assertTrue(check(it), it) }
+        listOf("100.63.255.255", "100.128.0.1", "10.8.0.2", "192.168.1.5", "fe80::1").forEach { assertTrue(!check(it), it) }
+    }
+
+    @Test
     fun clearSentKeepsNewer() {
         log.record(1, "ok: first")
         val sent = log.unsent()

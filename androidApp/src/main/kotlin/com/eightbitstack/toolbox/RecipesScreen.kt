@@ -35,7 +35,7 @@ private const val HOME_RECIPES = 5
 @Composable
 fun RecipesScreen(
     state: ToolboxState,
-    onSaveRecipe: (id: String?, name: String, ingredients: List<RecipeIngredient>, steps: List<String>) -> Unit,
+    onSaveRecipe: (opened: Recipe?, name: String, ingredients: List<RecipeIngredient>, steps: List<String>) -> Unit,
     onDeleteRecipe: (String) -> Unit,
     onSendToShoppingList: (String) -> Unit,
     onAddToMealPlan: (id: String, date: String, slot: String) -> Unit,
@@ -46,7 +46,9 @@ fun RecipesScreen(
     var editSheetOpen by remember { mutableStateOf(false) }
     var detailSheetOpen by remember { mutableStateOf(false) }
     var editFor by remember { mutableStateOf<Recipe?>(null) }
-    var detailFor by remember { mutableStateOf<Recipe?>(null) }
+    var detailId by remember { mutableStateOf<String?>(null) }
+    // Looked up, not kept, because the connector can change or delete it while the sheet is open
+    val detail = state.recipes.firstOrNull { it.id == detailId }
 
     val recipes = remember(state.recipes) { state.recipes.sortedBy { it.name.lowercase() } }
 
@@ -114,7 +116,7 @@ fun RecipesScreen(
                         RecipeCard(
                             recipe = recipe,
                             onOpen = {
-                                detailFor = recipe
+                                detailId = recipe.id
                                 detailSheetOpen = true
                             }
                         )
@@ -144,30 +146,29 @@ fun RecipesScreen(
 
         // Detail Sheet
         Sheet(
-            open = detailSheetOpen,
+            open = detailSheetOpen && detail != null,
             onClose = { detailSheetOpen = false },
-            title = detailFor?.name
+            title = detail?.name
         ) {
-            val recipe = detailFor
-            if (recipe != null) {
-                RecipeDetail(recipe) {
+            if (detail != null) {
+                RecipeDetail(detail) {
                 RecipeActions(
                     onEdit = {
-                        editFor = recipe
+                        editFor = detail
                         detailSheetOpen = false
                         editSheetOpen = true
                     },
                     onDelete = {
-                        onDeleteRecipe(recipe.id)
+                        onDeleteRecipe(detail.id)
                         detailSheetOpen = false
-                        detailFor = null
+                        detailId = null
                     },
                     onSendToShoppingList = {
-                        onSendToShoppingList(recipe.id)
+                        onSendToShoppingList(detail.id)
                         detailSheetOpen = false
                     },
                     onAddToMealPlan = { date, slot ->
-                        onAddToMealPlan(recipe.id, date, slot)
+                        onAddToMealPlan(detail.id, date, slot)
                         detailSheetOpen = false
                     }
                 )
@@ -184,10 +185,10 @@ fun RecipesScreen(
             RecipeForm(
                 initial = editFor,
                 onSave = { name, ingredients, steps ->
-                    onSaveRecipe(editFor?.id, name, ingredients, steps)
+                    onSaveRecipe(editFor, name, ingredients, steps)
                     editSheetOpen = false
                     editFor = null
-                    detailFor = null
+                    detailId = null
                 }
             )
         }

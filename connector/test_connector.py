@@ -127,7 +127,7 @@ class CliTest(StoreCase):
         self.assertEqual((1, "error: name is empty\n"), self.cli('{"do": "add"}', wait=5))
 
     def test_cli_rejects_non_objects(self):
-        for text in ("hello", "[]", "{"):
+        for text in ("hello", "[]", "{", '{"qty": NaN}', '{"qty": 1e999}'):
             code, _ = self.cli(text)
             self.assertEqual(2, code)
         self.assertEqual([], self.store.pending())

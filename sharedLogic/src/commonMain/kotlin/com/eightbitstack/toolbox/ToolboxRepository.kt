@@ -94,6 +94,14 @@ class ToolboxRepository(private val storage: StorageProvider = KeyValueStorage()
         state = state.copy(reminders = state.reminders + reminder)
     }
 
+    /** Moves a weekly (1=Mon..7=Sun) or monthly (1-31) reminder to another day. */
+    fun setRepeatDay(id: String, day: Int) {
+        val newReminders = state.reminders.map {
+            if (it.id == id) it.copy(anchorDay = day, dueToday = isDueToday(it.repeat, day)) else it
+        }
+        state = state.copy(reminders = newReminders)
+    }
+
     private fun anchorDayFor(repeat: String): Int = when (repeat) {
         "weekly" -> DateUtils.todayDayOfWeek()
         "monthly" -> DateUtils.todayDayOfMonth()

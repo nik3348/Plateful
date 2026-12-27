@@ -32,7 +32,7 @@ fun FridgeScreen(
     state: ToolboxState,
     onUsed: (String) -> Unit,
     onBuyAgain: (String) -> Unit,
-    onSaveItem: (id: String?, name: String, qty: String, date: String, location: String) -> Unit
+    onSaveItem: (opened: FridgeItem?, name: String, qty: String, date: String, location: String) -> Unit
 ) {
     var expandedId by remember { mutableStateOf<String?>(null) }
     var sheetOpen by remember { mutableStateOf(false) }
@@ -116,7 +116,7 @@ fun FridgeScreen(
             FridgeForm(
                 initial = editFor,
                 onSave = { name, qty, date, location ->
-                    onSaveItem(editFor?.id, name, qty, date, location)
+                    onSaveItem(editFor, name, qty, date, location)
                     sheetOpen = false
                 }
             )

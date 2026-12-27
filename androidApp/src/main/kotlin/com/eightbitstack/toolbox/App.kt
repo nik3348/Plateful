@@ -169,23 +169,11 @@ fun App(
                         onSetOn = { id, on -> repository.setOn(id, on) },
                         onSetMode = { id, mode -> repository.setMode(id, mode) },
                         onDelete = { undoable("Reminder deleted") { repository.deleteReminder(it) } },
-                        onSaveReminder = { id, title, time, repeat, mode ->
-                            if (id != null) {
-                                repository.updateReminder(id, title, time, repeat, mode)
-                            } else {
-                                repository.addReminder(title, time, repeat, mode)
-                            }
-                        }
+                        onSaveReminder = { opened, title, time, repeat, mode -> repository.saveReminderForm(opened, title, time, repeat, mode) }
                     )
                     "shopping" -> ShoppingListScreen(
                         state = appState,
-                        onSaveItem = { id, name, qty ->
-                            if (id != null) {
-                                repository.updateShoppingItem(id, name, qty)
-                            } else {
-                                repository.addShoppingItem(name, qty)
-                            }
-                        },
+                        onSaveItem = { opened, name, qty -> repository.saveShoppingForm(opened, name, qty) },
                         onToggleItem = { repository.toggleShoppingItem(it) },
                         onDeleteItem = { undoable("Item deleted") { repository.deleteShoppingItem(it) } },
                         onClearChecked = { undoable("Checked items cleared") { repository.clearCheckedShoppingItems() } },
@@ -195,23 +183,11 @@ fun App(
                         state = appState,
                         onUsed = { undoable("Removed from fridge") { repository.consumeFridge(it) } },
                         onBuyAgain = { undoable("Moved to shopping list") { repository.restockFridgeItem(it) } },
-                        onSaveItem = { id, name, qty, date, location ->
-                            if (id != null) {
-                                repository.updateFridge(id, name, qty, date, location)
-                            } else {
-                                repository.addFridge(name, qty, date, location)
-                            }
-                        }
+                        onSaveItem = { opened, name, qty, date, location -> repository.saveFridgeForm(opened, name, qty, date, location) }
                     )
                     "home" -> RecipesScreen(
                         state = appState,
-                        onSaveRecipe = { id, name, ingredients, steps ->
-                            if (id != null) {
-                                repository.updateRecipe(id, name, ingredients, steps)
-                            } else {
-                                repository.addRecipe(name, ingredients, steps)
-                            }
-                        },
+                        onSaveRecipe = { opened, name, ingredients, steps -> repository.saveRecipeForm(opened, name, ingredients, steps) },
                         onDeleteRecipe = { undoable("Recipe deleted") { repository.deleteRecipe(it) } },
                         onSendToShoppingList = { addToList { repository.sendRecipeToShoppingList(it) } },
                         onAddToMealPlan = { id, date, slot -> undoable("Added to plan") { repository.setMealSlot(date, slot, id) } },

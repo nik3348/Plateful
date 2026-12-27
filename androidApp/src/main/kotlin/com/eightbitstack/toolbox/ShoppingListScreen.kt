@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun ShoppingListScreen(
     state: ToolboxState,
-    onSaveItem: (id: String?, name: String, qty: String) -> Unit,
+    onSaveItem: (opened: ShoppingListItem?, name: String, qty: String) -> Unit,
     onToggleItem: (String) -> Unit,
     onDeleteItem: (String) -> Unit,
     onClearChecked: () -> Unit,
@@ -158,7 +158,7 @@ fun ShoppingListScreen(
             ShoppingItemForm(
                 initial = editFor,
                 onSave = { name, qty ->
-                    onSaveItem(editFor?.id, name, qty)
+                    onSaveItem(editFor, name, qty)
                     editSheetOpen = false
                     editFor = null
                 }

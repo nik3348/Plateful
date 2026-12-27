@@ -90,6 +90,23 @@ class CommandsTest {
     }
 
     @Test
+    fun remindersRepeatOnTheDayAsked() {
+        val today = DateUtils.todayDayOfWeek()
+        val names = listOf("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+        val other = today % 7 + 1
+        val message = ok("""{"do":"add","type":"reminder","name":"Bins","time":"08:00","repeat":"weekly","day":"${names[other - 1]}"}""")
+        assertTrue("\"day\":\"${names[other - 1]}\"" in message, message)
+        assertEquals(listOf(other, false), repo.state.reminders.last().let { listOf(it.anchorDay, it.dueToday) })
+        ok("""{"do":"edit","type":"reminder","match":"Bins","day":"${names[today - 1]}"}""")
+        assertEquals(listOf(today, true), repo.state.reminders.last().let { listOf(it.anchorDay, it.dueToday) })
+        ok("""{"do":"edit","type":"reminder","match":"Bins","repeat":"monthly","day":31}""")
+        assertEquals(31, repo.state.reminders.last().anchorDay)
+        val shown = snapshot(repo.state, "2027-01-05").getJSONArray("reminders")
+        assertEquals(31, shown.getJSONObject(shown.length() - 1).getInt("day"))
+        assertFalse(shown.getJSONObject(0).has("day"))
+    }
+
+    @Test
     fun deleteReturnsItem() {
         val today = repo.state.mealPlan.single().date
         val message = ok("""{"do":"delete","type":"recipe","match":"rc1"}""")
@@ -165,6 +182,12 @@ class CommandsTest {
             """{"do":"add","type":"reminder","name":"x"}""",
             """{"do":"add","type":"reminder","name":"x","time":"93:0"}""",
             """{"do":"add","type":"reminder","name":"x","time":"08:00","repeat":"yearly"}""",
+            """{"do":"add","type":"reminder","name":"x","time":"08:00","day":"mon"}""",
+            """{"do":"add","type":"reminder","name":"x","time":"08:00","repeat":"daily","day":"mon"}""",
+            """{"do":"add","type":"reminder","name":"x","time":"08:00","repeat":"weekly","day":"someday"}""",
+            """{"do":"add","type":"reminder","name":"x","time":"08:00","repeat":"weekly","day":1}""",
+            """{"do":"add","type":"reminder","name":"x","time":"08:00","repeat":"monthly","day":32}""",
+            """{"do":"edit","type":"reminder","match":"r1","name":"x","day":"mon"}""",
             """{"do":"add","type":"fridge","name":"x","expiry":"soon"}""",
             """{"do":"add","type":"fridge","name":"x","location":"shed"}""",
             """{"do":"plan","recipe":"rc1","date":"2026-02-30","slot":"dinner"}""",

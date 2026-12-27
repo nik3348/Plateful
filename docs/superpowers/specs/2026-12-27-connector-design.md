@@ -1,6 +1,6 @@
 # Connector: tell an AI agent to change the app
 
-Status: awaiting review.
+Status: built, not yet tried on the phone (plan, Task 5, steps 3 to 5).
 
 ## Why
 
@@ -67,7 +67,7 @@ Omitted fields on `edit` stay as they are. `match` is an id or exact name.
 | `recipe` | `name`, `ingredients` [{`name`, `qty`}], `steps` [text] |
 | `shopping` | `name`, `qty`, `checked` (edit only) |
 | `fridge` | `name`, `qty`, `expiry` (date or empty), `location`: fridge (default), freezer, pantry |
-| `reminder` | `name`, `time` (required on add), `repeat`: empty, daily, weekdays, weekly, monthly; `mode`: banner (default), badge, buzz, silent; `on`, `done` (edit only) |
+| `reminder` | `name`, `time` (required on add), `repeat`: empty, daily, weekdays, weekly, monthly; `day`: mon to sun for weekly, 1 to 31 for monthly, otherwise the day it is applied; `mode`: banner (default), badge, buzz, silent; `on`, `done` (edit only) |
 
 Dates are real `YYYY-MM-DD` dates, times `HH:MM`, slots breakfast, lunch or dinner.
 Skins: modern, kraft, cookbook, jars, classic. Accents: indigo, forest, cyber, sunset.

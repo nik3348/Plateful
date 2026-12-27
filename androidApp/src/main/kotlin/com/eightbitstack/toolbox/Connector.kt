@@ -13,6 +13,7 @@ import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.InetAddress
 import java.net.URL
 
 /** Collects changes an agent has queued on the user's own machine, over Tailscale.
@@ -54,12 +55,13 @@ object Connector {
         return true
     }
 
-    /** Sending through this network, not just checking for it, keeps the data off any other. */
+    /** Tailscale's network. Sending through it, not just checking for it, keeps the data off any other. */
     @Suppress("DEPRECATION") // the replacement is a callback, and this only needs the answer now
     private fun vpn(context: Context): Network? {
         val manager = context.getSystemService(ConnectivityManager::class.java)
         return manager.allNetworks.firstOrNull {
-            manager.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+            manager.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true &&
+                manager.getLinkProperties(it)?.linkAddresses.orEmpty().any { link -> isTailscaleAddress(link.address) }
         }
     }
 
@@ -91,6 +93,12 @@ object Connector {
             connection.disconnect()
         }
     }
+}
+
+/** Tailscale gives every device an address in 100.64.0.0/10; other VPNs rarely do. */
+internal fun isTailscaleAddress(address: InetAddress): Boolean {
+    val bytes = address.address
+    return bytes.size == 4 && bytes[0].toInt() == 100 && (bytes[1].toInt() and 0xC0) == 0x40
 }
 
 /** Which changes were applied, and the answers the machine has not confirmed yet. Kept in

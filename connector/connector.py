@@ -198,6 +198,7 @@ def show(store, section):
 def send(store, text, wait):
     try:
         command = json.loads(text)
+        json.dumps(command, allow_nan=False)  # the phone cannot read those, and would be stuck on this change
     except ValueError:
         command = None
     if not isinstance(command, dict):

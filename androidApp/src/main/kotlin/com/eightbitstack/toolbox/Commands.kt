@@ -51,7 +51,7 @@ private val itemFields = mapOf(
     "recipe" to listOf("name", "ingredients", "steps"),
     "shopping" to listOf("name", "qty", "checked"),
     "fridge" to listOf("name", "qty", "expiry", "location"),
-    "reminder" to listOf("name", "time", "repeat", "mode", "on", "done")
+    "reminder" to listOf("name", "time", "repeat", "day", "mode", "on", "done")
 )
 private val editOnly = listOf("checked", "on", "done")
 
@@ -141,7 +141,9 @@ private fun changeReminder(repo: ToolboxRepository, action: String, c: JSONObjec
     val on = c.flag("on")
     val done = c.flag("done")
     if (action == "add") {
+        val day = c.repeatDay(repeat.orEmpty())
         repo.addReminder(name!!, time ?: refuse("time is missing"), repeat.orEmpty(), mode ?: "banner")
+        if (day != null) repo.setRepeatDay(repo.state.reminders.last().id, day)
         return "added ${repo.state.reminders.last().toJson(repo.state)}"
     }
     val old = find(repo.state.reminders, c, "match", { it.id }, { it.title })
@@ -150,12 +152,27 @@ private fun changeReminder(repo: ToolboxRepository, action: String, c: JSONObjec
         repo.deleteReminder(old.id)
         return "deleted $before"
     }
+    val day = c.repeatDay(repeat ?: old.repeat)
     if (listOf(name, time, repeat, mode).any { it != null }) {
         repo.updateReminder(old.id, name ?: old.title, time ?: old.time, repeat ?: old.repeat, mode ?: old.mode)
     }
+    if (day != null) repo.setRepeatDay(old.id, day)
     if (on != null) repo.setOn(old.id, on)
     if (done != null && done != (old.id in repo.state.doneIds)) repo.toggleDone(old.id)
     return "changed to ${repo.state.reminders.first { it.id == old.id }.toJson(repo.state)}"
+}
+
+private val weekdays = listOf("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+
+/** The day a weekly or monthly reminder falls on, as the app stores it. */
+private fun JSONObject.repeatDay(repeat: String): Int? {
+    if (!has("day")) return null
+    return when (repeat) {
+        "weekly" -> (get("day") as? String)?.let { weekdays.indexOf(it) + 1 }?.takeIf { it > 0 }
+            ?: refuse("day must be one of: ${weekdays.joinToString()}")
+        "monthly" -> (get("day") as? Int)?.takeIf { it in 1..31 } ?: refuse("day must be a number from 1 to 31")
+        else -> refuse("day is only for weekly and monthly")
+    }
 }
 
 // --- Plan, list and settings ---
@@ -310,6 +327,8 @@ private fun Reminder.toJson(state: ToolboxState) = JSONObject()
     .put("name", title)
     .put("time", time)
     .put("repeat", repeat)
+    // Putting null leaves the field out
+    .put("day", if (repeat == "weekly") weekdays.getOrNull(anchorDay - 1) else anchorDay.takeIf { repeat == "monthly" && it > 0 })
     .put("mode", mode)
     .put("on", on)
     .put("done", id in state.doneIds)

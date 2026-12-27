@@ -30,7 +30,7 @@ fun RemindersScreen(
     onSetOn: (String, Boolean) -> Unit,
     onSetMode: (String, String) -> Unit,
     onDelete: (String) -> Unit,
-    onSaveReminder: (id: String?, title: String, time: String, repeat: String, mode: String) -> Unit
+    onSaveReminder: (opened: Reminder?, title: String, time: String, repeat: String, mode: String) -> Unit
 ) {
     var filter by remember { mutableStateOf("all") }
     var expandedId by remember { mutableStateOf<String?>(null) }
@@ -262,7 +262,7 @@ fun RemindersScreen(
             ReminderForm(
                 initial = editFor,
                 onSave = { title, time, repeatVal, modeVal ->
-                    onSaveReminder(editFor?.id, title, time, repeatVal, modeVal)
+                    onSaveReminder(editFor, title, time, repeatVal, modeVal)
                     sheetOpen = false
                 }
             )
