@@ -32,13 +32,28 @@ fun MeScreen(
     onBackgroundPatternChange: (String) -> Unit,
     darkMode: Boolean,
     onDarkModeChange: (Boolean) -> Unit,
-    expiryNotifications: Boolean,
-    onExpiryNotificationsChange: (Boolean) -> Unit,
     swipe: SwipeSettings = SwipeSettings(),
     onSwipeChange: (SwipeSettings) -> Unit = {}
 ) {
     var showResetFeedback by remember { mutableStateOf(false) }
     var resetClickCount by remember { mutableStateOf(0) }
+    var confirmReset by remember { mutableStateOf(false) }
+
+    if (confirmReset) {
+        ConfirmDialog(
+            title = "Reset app data?",
+            text = "This deletes your recipes, meal plan, shopping list, reminders and saved fridge items, " +
+                "and puts the sample data back. You can't undo it. Your settings stay.",
+            confirm = "Delete and reset",
+            dismiss = "Cancel",
+            onConfirm = {
+                confirmReset = false
+                onReset()
+                resetClickCount++
+            },
+            onDismiss = { confirmReset = false }
+        )
+    }
 
     LaunchedEffect(resetClickCount) {
         if (resetClickCount > 0) {
@@ -169,16 +184,6 @@ fun MeScreen(
                             Text("Dark mode", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = ToolboxTheme.ink)
                             Toggle(value = darkMode, onChange = onDarkModeChange, size = "sm")
                         }
-
-                        // Expiry alerts toggle
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("Fridge expiry alerts", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = ToolboxTheme.ink)
-                            Toggle(value = expiryNotifications, onChange = onExpiryNotificationsChange, size = "sm")
-                        }
                     }
                 }
             }
@@ -225,15 +230,6 @@ fun MeScreen(
                         )
                         HorizontalRule()
                         SwipeScreenConfig(
-                            title = "Fridge",
-                            leftValue = swipe.fridgeLeft,
-                            rightValue = swipe.fridgeRight,
-                            options = listOf("consume" to "Used", "restock" to "Restock", "nudge" to "Nudge", "edit" to "Edit", "none" to "None"),
-                            onLeftChange = { onSwipeChange(swipe.copy(fridgeLeft = it)) },
-                            onRightChange = { onSwipeChange(swipe.copy(fridgeRight = it)) }
-                        )
-                        HorizontalRule()
-                        SwipeScreenConfig(
                             title = "Reminders",
                             leftValue = swipe.remindersLeft,
                             rightValue = swipe.remindersRight,
@@ -250,10 +246,7 @@ fun MeScreen(
         item { Spacer(modifier = Modifier.height(6.dp)) }
         item {
             ChunkyButton(
-                onClick = {
-                    onReset()
-                    resetClickCount++
-                },
+                onClick = { confirmReset = true },
                 text = "Reset app data",
                 variant = "outline",
                 fullWidth = true,

@@ -23,7 +23,7 @@ cd iosApp && xcodebuild -project iosApp.xcodeproj -scheme iosApp -sdk iphonesimu
 
 ## Adding items for the user
 
-When the user asks to add a shopping item, fridge item or reminder to their app, run `./toolbox-add` (see `--help`), once per item. It needs their phone connected over adb with the debug build installed.
+When the user asks to add a shopping item or reminder to their app, run `./toolbox-add` (see `--help`), once per item. It needs their phone connected over adb with the debug build installed.
 
 ## Architecture
 

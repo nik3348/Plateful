@@ -1,6 +1,5 @@
 package com.eightbitstack.toolbox
 
-import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
@@ -22,7 +21,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,7 +50,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
-import java.util.Calendar
 
 @Composable
 fun Kicker(
@@ -345,7 +345,8 @@ fun TextInput(
     modifier: Modifier = Modifier,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
-    autoFocus: Boolean = false
+    autoFocus: Boolean = false,
+    singleLine: Boolean = true
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
@@ -381,7 +382,7 @@ fun TextInput(
             ),
             keyboardOptions = keyboardOptions,
             keyboardActions = keyboardActions,
-            singleLine = true,
+            singleLine = singleLine,
             modifier = Modifier
                 .fillMaxWidth()
                 .focusRequester(focusRequester),
@@ -399,37 +400,6 @@ fun TextInput(
                 innerTextField()
             }
         )
-    }
-}
-
-@Composable
-fun DateField(
-    value: String,
-    onChange: (String) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val context = LocalContext.current
-    val cal = remember(value) {
-        val c = Calendar.getInstance()
-        val parts = value.split("-")
-        if (parts.size == 3) {
-            parts[0].toIntOrNull()?.let { c.set(Calendar.YEAR, it) }
-            parts[1].toIntOrNull()?.let { c.set(Calendar.MONTH, it - 1) }
-            parts[2].toIntOrNull()?.let { c.set(Calendar.DAY_OF_MONTH, it) }
-        }
-        c
-    }
-
-    PickerBox(icon = "📅", text = value, placeholder = "Select date", modifier = modifier) {
-        DatePickerDialog(
-            context,
-            { _, year, month, day ->
-                onChange("%04d-%02d-%02d".format(year, month + 1, day))
-            },
-            cal.get(Calendar.YEAR),
-            cal.get(Calendar.MONTH),
-            cal.get(Calendar.DAY_OF_MONTH)
-        ).show()
     }
 }
 
@@ -487,6 +457,37 @@ private fun PickerBox(
     }
 }
 
+/** "1 step", "2 steps" */
+fun plural(count: Int, word: String) = if (count == 1) "1 $word" else "$count ${word}s"
+
+@Composable
+fun ConfirmDialog(title: String, text: String?, confirm: String, dismiss: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title, fontFamily = ToolboxTheme.serif) },
+        text = text?.let { { Text(it) } },
+        confirmButton = {
+            TextButton(onClick = onConfirm) { Text(confirm, color = ToolboxTheme.danger, fontWeight = FontWeight.Bold) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(dismiss, color = ToolboxTheme.ink) }
+        },
+        containerColor = ToolboxTheme.surface,
+        titleContentColor = ToolboxTheme.ink,
+        textContentColor = ToolboxTheme.inkSoft
+    )
+}
+
+/** Lets a form inside a [Sheet] protect unsaved typing. */
+class SheetGuard {
+    /** Set by the form. While true, closing the sheet asks first. */
+    var changed = false
+    /** Closes the sheet, asking first if needed. For Cancel buttons. */
+    var close: () -> Unit = {}
+}
+
+val LocalSheetGuard = staticCompositionLocalOf { SheetGuard() }
+
 @Composable
 fun Sheet(
     open: Boolean,
@@ -519,13 +520,19 @@ fun Sheet(
 
     if (!isRendered) return
 
+    val guard = remember { SheetGuard() }
+    var confirmDiscard by remember { mutableStateOf(false) }
+    val currentOnClose by rememberUpdatedState(onClose)
+    val requestClose = remember { { if (guard.changed) confirmDiscard = true else currentOnClose() } }
+    guard.close = requestClose
+
     // Scrim disappears fluidly as sheet moves down
     val scrimAlpha = (1f - progress.value.coerceIn(0f, 1f)) * 0.4f
 
     // Popup gives the sheet its own window layer so the scrim covers the
     // tab bar too; focusable so text fields get the IME and back dismisses
     Popup(
-        onDismissRequest = onClose,
+        onDismissRequest = requestClose,
         properties = PopupProperties(focusable = true)
     ) {
     Box(
@@ -533,9 +540,7 @@ fun Sheet(
             .fillMaxSize()
             .background(ToolboxTheme.scrim.copy(alpha = scrimAlpha))
             .pointerInput(Unit) {
-                detectTapGestures(onTap = {
-                    onClose()
-                })
+                detectTapGestures(onTap = { requestClose() })
             },
         contentAlignment = Alignment.BottomCenter
     ) {
@@ -552,10 +557,10 @@ fun Sheet(
                 .pointerInput(Unit) {
                     detectDragGestures(
                         onDragEnd = {
-                            if (progress.value > 0.25f) {
-                                // LaunchedEffect(open) finishes the slide from the dragged position
-                                onClose()
-                            } else {
+                            val dragged = progress.value > 0.25f
+                            // LaunchedEffect(open) finishes the slide from the dragged position
+                            if (dragged) requestClose()
+                            if (!dragged || guard.changed) {
                                 scope.launch {
                                     progress.animateTo(0f, spring(dampingRatio = Spring.DampingRatioNoBouncy))
                                 }
@@ -599,11 +604,25 @@ fun Sheet(
                     )
                 }
                 Box(modifier = Modifier.fillMaxSize().weight(1f)) {
-                    content()
+                    CompositionLocalProvider(LocalSheetGuard provides guard, content = content)
                 }
             }
         }
     }
+    }
+
+    if (confirmDiscard) {
+        ConfirmDialog(
+            title = "Discard changes?",
+            text = null,
+            confirm = "Discard",
+            dismiss = "Keep editing",
+            onConfirm = {
+                confirmDiscard = false
+                onClose()
+            },
+            onDismiss = { confirmDiscard = false }
+        )
     }
 }
 

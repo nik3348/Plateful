@@ -1,5 +1,6 @@
 package com.eightbitstack.toolbox
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,6 +28,9 @@ import kotlinx.coroutines.delay
 // would overwrite the first one's changes.
 val sharedRepository by lazy { ToolboxRepository() }
 
+fun addedToListMessage(added: Int) =
+    if (added == 0) "Already on your list" else "${plural(added, "ingredient")} added"
+
 @Composable
 fun App(
     onDarkModeChanged: ((Boolean) -> Unit)? = null,
@@ -35,13 +39,18 @@ fun App(
 ) {
     val repository = sharedRepository
     var appState by remember { mutableStateOf(repository.state) }
-    // Message and the state before the last delete. Any later change clears it, so
-    // undoing can never overwrite newer edits.
-    var undo by remember { mutableStateOf<Pair<String, ToolboxState>?>(null) }
+    // Message, and the state to go back to (null: nothing to undo). Any later change clears
+    // it, so undoing can never overwrite newer edits.
+    var undo by remember { mutableStateOf<Pair<String, ToolboxState?>?>(null) }
     fun undoable(message: String, delete: () -> Unit) {
         val before = repository.state
         delete()
         undo = message to before
+    }
+    fun addToList(add: () -> Int) {
+        val before = repository.state
+        val added = add()
+        undo = addedToListMessage(added) to before.takeIf { added > 0 }
     }
     LaunchedEffect(undo) {
         if (undo != null) {
@@ -57,7 +66,6 @@ fun App(
                 appState = state
                 undo = null
                 ReminderScheduler.sync(appContext, state)
-                ExpiryScheduler.sync(appContext, state)
             }
         }
         repository.addListener(listener)
@@ -74,6 +82,7 @@ fun App(
     }
 
     var activeTab by remember { mutableStateOf("home") }
+    BackHandler(enabled = activeTab != "home") { activeTab = "home" }
 
     // Deep link from a tapped reminder notification. Consuming it resets the request
     // to null so the next tap (even for the same tab) re-triggers this effect.
@@ -161,19 +170,6 @@ fun App(
                             }
                         }
                     )
-                    "fridge" -> FridgeScreen(
-                        state = appState,
-                        onConsume = { undoable("Removed from fridge") { repository.consumeFridge(it) } },
-                        onRestock = { repository.restockFridgeItem(it) },
-                        onNudge = { repository.nudgeFromFridge(it) },
-                        onSaveItem = { id, name, qty, expiry, location ->
-                            if (id != null) {
-                                repository.updateFridge(id, name, qty, expiry, location)
-                            } else {
-                                repository.addFridge(name, qty, expiry, location)
-                            }
-                        }
-                    )
                     "shopping" -> ShoppingListScreen(
                         state = appState,
                         onSaveItem = { id, name, qty ->
@@ -185,17 +181,10 @@ fun App(
                         },
                         onToggleItem = { repository.toggleShoppingItem(it) },
                         onDeleteItem = { undoable("Item deleted") { repository.deleteShoppingItem(it) } },
-                        onClearChecked = { undoable("Checked items cleared") { repository.clearCheckedShoppingItems() } },
-                        onPurchaseItem = { id, location, expiry ->
-                            repository.purchaseShoppingItem(id, location, expiry)
-                        },
-                        onPurchaseChecked = { location, expiry ->
-                            repository.purchaseCheckedShoppingItems(location, expiry)
-                        }
+                        onClearChecked = { undoable("Checked items cleared") { repository.clearCheckedShoppingItems() } }
                     )
                     "recipes" -> RecipesScreen(
                         state = appState,
-                        onBack = { activeTab = "home" },
                         onSaveRecipe = { id, name, ingredients, steps ->
                             if (id != null) {
                                 repository.updateRecipe(id, name, ingredients, steps)
@@ -204,7 +193,7 @@ fun App(
                             }
                         },
                         onDeleteRecipe = { undoable("Recipe deleted") { repository.deleteRecipe(it) } },
-                        onSendToShoppingList = { repository.sendRecipeToShoppingList(it) },
+                        onSendToShoppingList = { addToList { repository.sendRecipeToShoppingList(it) } },
                         onAddToMealPlan = { id, date, slot -> repository.setMealSlot(date, slot, id) }
                     )
                     "mealplanner" -> MealPlannerScreen(
@@ -212,7 +201,7 @@ fun App(
                         onBack = { activeTab = "home" },
                         onSetMealSlot = { date, slot, recipeId -> repository.setMealSlot(date, slot, recipeId) },
                         onClearMealSlot = { date, slot -> repository.clearMealSlot(date, slot) },
-                        onSendWeekToShopping = { repository.sendPlannedMealsToShoppingList() }
+                        onSendWeekToShopping = { addToList { repository.sendPlannedMealsToShoppingList() } }
                     )
                     "me" -> MeScreen(
                         onBack = { activeTab = "home" },
@@ -225,8 +214,6 @@ fun App(
                         onBackgroundPatternChange = { repository.setBackgroundPattern(it) },
                         darkMode = darkMode,
                         onDarkModeChange = { repository.setDarkMode(it) },
-                        expiryNotifications = settings.expiryNotificationsOn,
-                        onExpiryNotificationsChange = { repository.setExpiryNotifications(it) },
                         swipe = settings.swipe,
                         onSwipeChange = { repository.setSwipeSettings(it) }
                     )
@@ -248,9 +235,9 @@ fun App(
                         text = message,
                         color = ToolboxTheme.bg,
                         fontSize = 13.sp,
-                        modifier = Modifier.padding(start = 16.dp)
+                        modifier = Modifier.padding(16.dp)
                     )
-                    Text(
+                    if (before != null) Text(
                         text = "Undo",
                         color = ToolboxTheme.bg,
                         fontSize = 13.sp,
@@ -283,7 +270,7 @@ fun App(
                     val tabs = listOf(
                         Triple("home", "Home", "🏠"),
                         Triple("reminders", "Quiet", "🔕"),
-                        Triple("fridge", "Fridge", "❄"),
+                        Triple("recipes", "Recipes", "🍳"),
                         Triple("shopping", "List", "🛒")
                     )
 

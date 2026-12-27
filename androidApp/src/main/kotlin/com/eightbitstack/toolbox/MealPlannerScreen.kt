@@ -76,7 +76,7 @@ fun MealPlannerScreen(
                         if (plannedCount > 0) {
                             ChunkyButton(
                                 onClick = onSendWeekToShopping,
-                                text = "To list",
+                                text = "Add to list",
                                 size = "sm",
                                 icon = { Text("🛒", fontSize = 12.sp) }
                             )

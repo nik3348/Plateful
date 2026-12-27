@@ -20,13 +20,6 @@ class AddReceiverTest {
     }
 
     @Test
-    fun addsFridgeItemWithTheFormsDefaults() {
-        assertTrue(add("type" to "fridge", "name" to "Ham").startsWith("ok"))
-        val ham = repo.state.fridge.single { it.name == "Ham" }
-        assertEquals(listOf("1", DateUtils.getTodayPlusDays(5), "fridge"), listOf(ham.qty, ham.expiry, ham.location))
-    }
-
-    @Test
     fun addsReminder() {
         assertTrue(add("type" to "reminder", "name" to "Bins", "time" to "08:00", "repeat" to "weekly").startsWith("ok"))
         val bins = repo.state.reminders.single { it.title == "Bins" }
@@ -41,9 +34,7 @@ class AddReceiverTest {
             add("type" to "recipe", "name" to "Soup"),
             add("type" to "reminder", "name" to "Bins"),
             add("type" to "reminder", "name" to "Bins", "time" to "93:0"),
-            add("type" to "reminder", "name" to "Bins", "time" to "08:00", "repeat" to "yearly"),
-            add("type" to "fridge", "name" to "Ham", "expiry" to "Friday"),
-            add("type" to "fridge", "name" to "Ham", "location" to "garage")
+            add("type" to "reminder", "name" to "Bins", "time" to "08:00", "repeat" to "yearly")
         ).forEach { assertTrue(it.startsWith("error"), it) }
         assertEquals(before, repo.state)
     }

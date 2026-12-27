@@ -31,11 +31,6 @@ fun HomeScreen(
         .filter { it.on && it.dueToday }
         .sortedBy { it.time }
 
-    val expiringSoon = state.fridge
-        .map { it to DateUtils.daysUntil(it.expiry) }
-        .filter { it.second <= 3 }
-        .sortedBy { it.second }
-
     val currentHour = DateUtils.getCurrentHour()
     val greeting = when {
         currentHour < 5 -> "Up late?"
@@ -243,65 +238,6 @@ fun HomeScreen(
             }
         }
 
-        // Expiring Soon
-        item {
-            DashWidget(
-                kicker = "Use these soon",
-                kickerColor = ToolboxTheme.warn,
-                countText = "${expiringSoon.size} item${if (expiringSoon.size == 1) "" else "s"}",
-                onOpen = { onNavigate("fridge") },
-                isEmpty = expiringSoon.isEmpty(),
-                emptyMsg = "Nothing about to expire. Nice fridge."
-            ) {
-                Column {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        expiringSoon.take(4).forEach { (item, days) ->
-                            Row(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(IntrinsicSize.Max)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(ToolboxTheme.bgSubtle)
-                                    .border(1.dp, ToolboxTheme.line, RoundedCornerShape(10.dp))
-                            ) {
-                                // Left urgency accent block
-                                val urgencyColor = urgencyColor(days, ToolboxTheme.danger, ToolboxTheme.warn, ToolboxTheme.ok)
-                                Box(
-                                    modifier = Modifier
-                                        .width(5.dp)
-                                        .fillMaxHeight()
-                                        .background(urgencyColor)
-                                )
-                                Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
-                                    Text(
-                                        text = item.name,
-                                        fontFamily = ToolboxTheme.serif,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = ToolboxTheme.ink,
-                                        maxLines = 1
-                                    )
-                                    Spacer(modifier = Modifier.height(2.dp))
-                                    Text(
-                                        text = formatDaysLabel(days),
-                                        fontFamily = ToolboxTheme.mono,
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = urgencyColor
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
         // Today's meals widget
         item {
             val today = DateUtils.getTodayPlusDays(0)
@@ -438,11 +374,11 @@ fun HomeScreen(
                         modifier = Modifier.weight(1f)
                     )
                     ToolTile(
-                        label = "Fridge",
-                        sub = "${state.fridge.size} items",
-                        color = ToolboxTheme.fridgeAccent,
-                        tint = ToolboxTheme.fridgeTint,
-                        onClick = { onNavigate("fridge") },
+                        label = "Recipes",
+                        sub = "${state.recipes.size} saved",
+                        color = ToolboxTheme.activePalette.primary,
+                        tint = ToolboxTheme.activePalette.tint,
+                        onClick = { onNavigate("recipes") },
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -460,20 +396,6 @@ fun HomeScreen(
                         modifier = Modifier.weight(1f)
                     )
                     ToolTile(
-                        label = "Recipes",
-                        sub = "${state.recipes.size} saved",
-                        color = ToolboxTheme.activePalette.primary,
-                        tint = ToolboxTheme.activePalette.tint,
-                        onClick = { onNavigate("recipes") },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                Spacer(modifier = Modifier.height(12.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    ToolTile(
                         label = "Meal Planner",
                         sub = "Plan the week",
                         color = ToolboxTheme.fridgeAccent,
@@ -481,7 +403,6 @@ fun HomeScreen(
                         onClick = { onNavigate("mealplanner") },
                         modifier = Modifier.weight(1f)
                     )
-                    Spacer(modifier = Modifier.weight(1f))
                 }
             }
         }
@@ -555,7 +476,6 @@ fun ToolTile(
             ) {
                 Text(
                     text = when {
-                        label.contains("Fridge") -> "❄"
                         label.contains("Shopping") || label.contains("List") -> "🛒"
                         label.contains("Recipes") -> "🍳"
                         label.contains("Meal") -> "📅"
@@ -594,13 +514,4 @@ fun format12hTime(timeStr: String): String {
     val am = h < 12
     val h12 = if (h == 0) 12 else if (h > 12) h - 12 else h
     return "$h12:${m.toString().padStart(2, '0')} ${if (am) "AM" else "PM"}"
-}
-
-fun formatDaysLabel(days: Int): String {
-    return when {
-        days < 0 -> "${-days}d ago"
-        days == 0 -> "TODAY"
-        days == 1 -> "TOMORROW"
-        else -> "$days days"
-    }
 }

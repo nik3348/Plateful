@@ -16,9 +16,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -26,7 +29,6 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun RecipesScreen(
     state: ToolboxState,
-    onBack: () -> Unit,
     onSaveRecipe: (id: String?, name: String, ingredients: List<RecipeIngredient>, steps: List<String>) -> Unit,
     onDeleteRecipe: (String) -> Unit,
     onSendToShoppingList: (String) -> Unit,
@@ -50,13 +52,6 @@ fun RecipesScreen(
             // Header
             item {
                 Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
-                    ChunkyButton(
-                        onClick = onBack,
-                        text = "← Back",
-                        variant = "ghost",
-                        size = "sm"
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
                     Kicker(
                         text = "${recipes.size} saved",
                         color = ToolboxTheme.activePalette.primary
@@ -136,7 +131,6 @@ fun RecipesScreen(
             if (recipe != null) {
                 RecipeDetail(
                     recipe = recipe,
-                    fridge = state.fridge,
                     onEdit = {
                         editFor = recipe
                         detailSheetOpen = false
@@ -172,10 +166,6 @@ fun RecipesScreen(
                     editSheetOpen = false
                     editFor = null
                     detailFor = null
-                },
-                onCancel = {
-                    editSheetOpen = false
-                    editFor = null
                 }
             )
         }
@@ -204,8 +194,8 @@ fun RecipeCard(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Tag(text = "${recipe.ingredients.size} ingredients")
-                    Tag(text = "${recipe.steps.size} steps")
+                    Tag(text = plural(recipe.ingredients.size, "ingredient"))
+                    if (recipe.steps.isNotEmpty()) Tag(text = plural(recipe.steps.size, "step"))
                 }
             }
             Text(
@@ -222,13 +212,12 @@ fun RecipeCard(
 @Composable
 fun RecipeDetail(
     recipe: Recipe,
-    fridge: List<FridgeItem>,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onSendToShoppingList: () -> Unit,
     onAddToMealPlan: (date: String, slot: String) -> Unit
 ) {
-    val haveCount = recipe.ingredients.count { ingredientInFridge(it.name, fridge) }
+    var planning by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -236,21 +225,7 @@ fun RecipeDetail(
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Kicker(text = "Ingredients", color = ToolboxTheme.inkMute)
-                // Fridge have/need summary
-                Text(
-                    text = "$haveCount of ${recipe.ingredients.size} in fridge",
-                    fontFamily = ToolboxTheme.mono,
-                    fontSize = 10.sp,
-                    color = if (haveCount == recipe.ingredients.size && recipe.ingredients.isNotEmpty())
-                        ToolboxTheme.ok else ToolboxTheme.inkMute
-                )
-            }
+            Kicker(text = "Ingredients", color = ToolboxTheme.inkMute)
             Spacer(modifier = Modifier.height(8.dp))
             Column(
                 modifier = Modifier
@@ -260,7 +235,6 @@ fun RecipeDetail(
                     .padding(horizontal = 14.dp, vertical = 6.dp)
             ) {
                 recipe.ingredients.forEachIndexed { index, ing ->
-                    val have = ingredientInFridge(ing.name, fridge)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -270,10 +244,10 @@ fun RecipeDetail(
                     ) {
                         Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = if (have) "✓" else "•",
+                                text = "•",
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (have) ToolboxTheme.ok else ToolboxTheme.inkMute,
+                                color = ToolboxTheme.inkMute,
                                 modifier = Modifier.width(18.dp)
                             )
                             Text(
@@ -283,10 +257,10 @@ fun RecipeDetail(
                             )
                         }
                         Text(
-                            text = if (have) "in fridge" else ing.qty,
+                            text = ing.qty,
                             fontFamily = ToolboxTheme.mono,
                             fontSize = 11.sp,
-                            color = if (have) ToolboxTheme.ok else ToolboxTheme.inkMute,
+                            color = ToolboxTheme.inkMute,
                             letterSpacing = 0.5.sp
                         )
                     }
@@ -296,14 +270,11 @@ fun RecipeDetail(
                 }
             }
 
-            Spacer(modifier = Modifier.height(18.dp))
-
-            AddToPlanPanel(onAddToMealPlan = onAddToMealPlan)
-
-            Spacer(modifier = Modifier.height(18.dp))
-
-            Kicker(text = "Steps", color = ToolboxTheme.inkMute)
-            Spacer(modifier = Modifier.height(8.dp))
+            if (recipe.steps.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(18.dp))
+                Kicker(text = "Steps", color = ToolboxTheme.inkMute)
+                Spacer(modifier = Modifier.height(8.dp))
+            }
             recipe.steps.forEachIndexed { index, step ->
                 Row(modifier = Modifier.padding(bottom = 12.dp)) {
                     Text(
@@ -325,22 +296,18 @@ fun RecipeDetail(
         }
 
         Spacer(modifier = Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-            ChunkyButton(onClick = onEdit, text = "Edit", variant = "outline", size = "sm")
-            ChunkyButton(
-                onClick = onSendToShoppingList,
-                text = "To list",
-                size = "sm",
-                icon = { Text("🛒", fontSize = 12.sp) }
-            )
-            Spacer(modifier = Modifier.weight(1f))
-            ChunkyButton(
-                onClick = onDelete,
-                text = "Delete",
-                variant = "ghost",
-                size = "sm",
-                shadowColor = ToolboxTheme.danger
-            )
+        if (planning) {
+            AddToPlanPanel(onAddToMealPlan = onAddToMealPlan, onCancel = { planning = false })
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                ChunkyButton(onClick = onSendToShoppingList, text = "Add to list", modifier = Modifier.weight(1f))
+                ChunkyButton(onClick = { planning = true }, text = "Plan", variant = "outline", modifier = Modifier.weight(1f))
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                ChunkyButton(onClick = onEdit, text = "Edit", variant = "ghost")
+                ChunkyButton(onClick = onDelete, text = "Delete", variant = "ghost")
+            }
         }
         Spacer(modifier = Modifier.height(8.dp))
     }
@@ -348,7 +315,7 @@ fun RecipeDetail(
 
 // Compact "plan this recipe onto a day + slot" picker shown inside the recipe detail.
 @Composable
-fun AddToPlanPanel(onAddToMealPlan: (date: String, slot: String) -> Unit) {
+fun AddToPlanPanel(onAddToMealPlan: (date: String, slot: String) -> Unit, onCancel: () -> Unit) {
     val days = remember { (0 until 7).map { it to DateUtils.getTodayPlusDays(it) } }
     var selectedDate by remember { mutableStateOf(days.first().second) }
     var selectedSlot by remember { mutableStateOf(MEAL_SLOTS.last().first) } // default dinner
@@ -363,7 +330,7 @@ fun AddToPlanPanel(onAddToMealPlan: (date: String, slot: String) -> Unit) {
             days.forEach { (index, date) ->
                 val label = when (index) {
                     0 -> "Today"
-                    1 -> "Tom"
+                    1 -> "Tomorrow"
                     else -> weekdayShort(date)
                 }
                 FilterChip(
@@ -382,21 +349,28 @@ fun AddToPlanPanel(onAddToMealPlan: (date: String, slot: String) -> Unit) {
                 )
             }
         }
-        ChunkyButton(
-            onClick = { onAddToMealPlan(selectedDate, selectedSlot) },
-            text = "Add to plan",
-            variant = "outline",
-            size = "sm",
-            icon = { Text("📅", fontSize = 12.sp) }
-        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            ChunkyButton(onClick = onCancel, text = "Cancel", variant = "outline", modifier = Modifier.weight(1f))
+            ChunkyButton(
+                onClick = { onAddToMealPlan(selectedDate, selectedSlot) },
+                text = "Add to plan",
+                modifier = Modifier.weight(1f)
+            )
+        }
     }
 }
+
+/** Whether the form differs from what is saved. Empty rows do not count. */
+fun recipeChanged(initial: Recipe?, name: String, ingredients: List<RecipeIngredient>, steps: List<String>) =
+    name != (initial?.name ?: "") ||
+        ingredients.filter { it.name.isNotBlank() || it.qty.isNotBlank() } != (initial?.ingredients ?: emptyList<RecipeIngredient>()) ||
+        steps.filter { it.isNotBlank() } != (initial?.steps ?: emptyList<String>())
 
 @Composable
 fun RecipeForm(
     initial: Recipe?,
-    onSave: (name: String, ingredients: List<RecipeIngredient>, steps: List<String>) -> Unit,
-    onCancel: () -> Unit
+    onSave: (name: String, ingredients: List<RecipeIngredient>, steps: List<String>) -> Unit
 ) {
     var name by remember(initial) { mutableStateOf(initial?.name ?: "") }
     val ingredients = remember(initial) {
@@ -417,6 +391,24 @@ fun RecipeForm(
             }
         }
     }
+
+    // The row that was just added, so typing can carry on there
+    var newIngredient by remember { mutableStateOf(-1) }
+    var newStep by remember { mutableStateOf(-1) }
+    val focus = LocalFocusManager.current
+    fun addIngredient() {
+        ingredients.add(RecipeIngredient("", ""))
+        newIngredient = ingredients.lastIndex
+    }
+    fun addStep() {
+        steps.add("")
+        newStep = steps.lastIndex
+    }
+    val next = KeyboardOptions(imeAction = ImeAction.Next)
+
+    val sheet = LocalSheetGuard.current
+    val changed = recipeChanged(initial, name, ingredients, steps) // read here, not in SideEffect, so edits are tracked
+    SideEffect { sheet.changed = changed }
 
     val canSave = name.trim().isNotEmpty() && ingredients.any { it.name.trim().isNotEmpty() }
 
@@ -447,12 +439,20 @@ fun RecipeForm(
                                 value = ingredient.name,
                                 onChange = { ingredients[index] = ingredient.copy(name = it) },
                                 placeholder = "Spaghetti",
+                                keyboardOptions = next,
+                                autoFocus = index == newIngredient,
                                 modifier = Modifier.weight(1.6f)
                             )
                             TextInput(
                                 value = ingredient.qty,
                                 onChange = { ingredients[index] = ingredient.copy(qty = it) },
                                 placeholder = "200 g",
+                                keyboardOptions = next,
+                                keyboardActions = KeyboardActions(onNext = {
+                                    // An empty last row means done: move on to the steps
+                                    if (index == ingredients.lastIndex && ingredient.name.isNotBlank()) addIngredient()
+                                    else focus.moveFocus(FocusDirection.Next)
+                                }),
                                 modifier = Modifier.weight(1f)
                             )
                             Box(
@@ -474,7 +474,7 @@ fun RecipeForm(
                         }
                     }
                     ChunkyButton(
-                        onClick = { ingredients.add(RecipeIngredient("", "")) },
+                        onClick = { addIngredient() },
                         text = "+ Ingredient",
                         variant = "ghost",
                         size = "sm"
@@ -500,6 +500,14 @@ fun RecipeForm(
                                 value = step,
                                 onChange = { steps[index] = it },
                                 placeholder = "Boil the pasta",
+                                singleLine = false,
+                                keyboardOptions = next,
+                                keyboardActions = KeyboardActions(onNext = {
+                                    if (index != steps.lastIndex) focus.moveFocus(FocusDirection.Next)
+                                    else if (step.isNotBlank()) addStep()
+                                    else focus.clearFocus()
+                                }),
+                                autoFocus = index == newStep,
                                 modifier = Modifier.weight(1f)
                             )
                             Box(
@@ -517,7 +525,7 @@ fun RecipeForm(
                         }
                     }
                     ChunkyButton(
-                        onClick = { steps.add("") },
+                        onClick = { addStep() },
                         text = "+ Step",
                         variant = "ghost",
                         size = "sm"
@@ -528,7 +536,7 @@ fun RecipeForm(
 
         Spacer(modifier = Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-            ChunkyButton(onClick = onCancel, text = "Cancel", variant = "outline", modifier = Modifier.weight(1f))
+            ChunkyButton(onClick = { sheet.close() }, text = "Cancel", variant = "outline", modifier = Modifier.weight(1f))
             ChunkyButton(
                 onClick = {
                     val cleanIngredients = ingredients

@@ -27,16 +27,11 @@ fun ShoppingListScreen(
     onSaveItem: (id: String?, name: String, qty: String) -> Unit,
     onToggleItem: (String) -> Unit,
     onDeleteItem: (String) -> Unit,
-    onClearChecked: () -> Unit,
-    onPurchaseItem: (id: String, location: String, expiry: String) -> Unit,
-    onPurchaseChecked: (location: String, expiry: String) -> Unit
+    onClearChecked: () -> Unit
 ) {
     var expandedId by remember { mutableStateOf<String?>(null) }
     var editSheetOpen by remember { mutableStateOf(false) }
-    var fridgeSheetOpen by remember { mutableStateOf(false) }
-    var bulkFridgeSheetOpen by remember { mutableStateOf(false) }
     var editFor by remember { mutableStateOf<ShoppingListItem?>(null) }
-    var fridgeFor by remember { mutableStateOf<ShoppingListItem?>(null) }
 
     val items = state.shoppingList
     val checkedItems = items.filter { it.checked }
@@ -75,23 +70,13 @@ fun ShoppingListScreen(
                             )
                         }
                         if (checkedItems.isNotEmpty()) {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ChunkyButton(
+                                onClick = onClearChecked,
+                                text = "Clear done",
+                                variant = "ghost",
+                                size = "sm",
                                 modifier = Modifier.padding(bottom = 2.dp)
-                            ) {
-                                ChunkyButton(
-                                    onClick = onClearChecked,
-                                    text = "Clear done",
-                                    variant = "ghost",
-                                    size = "sm"
-                                )
-                                ChunkyButton(
-                                    onClick = { bulkFridgeSheetOpen = true },
-                                    text = "To fridge",
-                                    size = "sm",
-                                    icon = { Text("❄", color = Color.White, fontSize = 12.sp) }
-                                )
-                            }
+                            )
                         }
                     }
                 }
@@ -150,11 +135,6 @@ fun ShoppingListScreen(
                                                 onDeleteItem(item.id)
                                                 expandedId = null
                                             },
-                                            onSendToFridge = {
-                                                fridgeFor = item
-                                                fridgeSheetOpen = true
-                                                expandedId = null
-                                            },
                                             swipeLeft = state.settings.swipe.shoppingLeft,
                                             swipeRight = state.settings.swipe.shoppingRight
                                         )
@@ -197,50 +177,7 @@ fun ShoppingListScreen(
                     onSaveItem(editFor?.id, name, qty)
                     editSheetOpen = false
                     editFor = null
-                },
-                onCancel = {
-                    editSheetOpen = false
-                    editFor = null
                 }
-            )
-        }
-
-        // Send to Fridge Sheet
-        Sheet(
-            open = fridgeSheetOpen,
-            onClose = { fridgeSheetOpen = false },
-            title = "Add to fridge"
-        ) {
-            val currentItem = fridgeFor
-            if (currentItem != null) {
-                SendToFridgeForm(
-                    message = "Moving ${currentItem.name} from your list into the fridge tracker.",
-                    onSave = { location, expiry ->
-                        onPurchaseItem(currentItem.id, location, expiry)
-                        fridgeSheetOpen = false
-                        fridgeFor = null
-                    },
-                    onCancel = {
-                        fridgeSheetOpen = false
-                        fridgeFor = null
-                    }
-                )
-            }
-        }
-
-        // Bulk Send to Fridge Sheet
-        Sheet(
-            open = bulkFridgeSheetOpen,
-            onClose = { bulkFridgeSheetOpen = false },
-            title = "Move bought to fridge"
-        ) {
-            SendToFridgeForm(
-                message = "Moving ${checkedItems.size} bought item${if (checkedItems.size == 1) "" else "s"} from your list into the fridge tracker.",
-                onSave = { location, expiry ->
-                    onPurchaseChecked(location, expiry)
-                    bulkFridgeSheetOpen = false
-                },
-                onCancel = { bulkFridgeSheetOpen = false }
             )
         }
     }
@@ -255,7 +192,6 @@ fun ShoppingItemRow(
     onToggle: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
-    onSendToFridge: () -> Unit,
     swipeLeft: String,
     swipeRight: String
 ) {
@@ -352,14 +288,6 @@ fun ShoppingItemRow(
                     variant = "outline",
                     size = "sm"
                 )
-                if (item.checked) {
-                    ChunkyButton(
-                        onClick = onSendToFridge,
-                        text = "To fridge",
-                        size = "sm",
-                        icon = { Text("❄", color = Color.White, fontSize = 12.sp) }
-                    )
-                }
                 Spacer(modifier = Modifier.weight(1f))
                 ChunkyButton(
                     onClick = onDelete,
@@ -381,13 +309,15 @@ fun ShoppingItemRow(
 @Composable
 fun ShoppingItemForm(
     initial: ShoppingListItem?,
-    onSave: (name: String, qty: String) -> Unit,
-    onCancel: () -> Unit
+    onSave: (name: String, qty: String) -> Unit
 ) {
     var name by remember { mutableStateOf(initial?.name ?: "") }
     var qty by remember { mutableStateOf(initial?.qty ?: "") }
 
     val canSave = name.trim().isNotEmpty()
+    val sheet = LocalSheetGuard.current
+    val changed = name != (initial?.name ?: "") || qty != (initial?.qty ?: "") // read here, not in SideEffect, so edits are tracked
+    SideEffect { sheet.changed = changed }
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Field(label = "Item") {
@@ -412,73 +342,12 @@ fun ShoppingItemForm(
 
         Spacer(modifier = Modifier.height(18.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-            ChunkyButton(onClick = onCancel, text = "Cancel", variant = "outline", modifier = Modifier.weight(1f))
+            ChunkyButton(onClick = { sheet.close() }, text = "Cancel", variant = "outline", modifier = Modifier.weight(1f))
             ChunkyButton(
                 onClick = { onSave(name, qty) },
                 text = "Save",
                 modifier = Modifier.weight(1f),
                 enabled = canSave
-            )
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-    }
-}
-
-@Composable
-fun SendToFridgeForm(
-    message: String,
-    onSave: (location: String, expiry: String) -> Unit,
-    onCancel: () -> Unit
-) {
-    var location by remember { mutableStateOf("fridge") }
-    var expiry by remember { mutableStateOf(DateUtils.getTodayPlusDays(7)) }
-
-    Column(modifier = Modifier.fillMaxWidth()) {
-        // Context banner
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(ToolboxTheme.activePaletteTint)
-                .border(1.dp, ToolboxTheme.activePaletteBorder, RoundedCornerShape(12.dp))
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("❄", fontSize = 16.sp)
-            Spacer(modifier = Modifier.width(10.dp))
-            Text(
-                text = message,
-                fontSize = 13.sp,
-                color = ToolboxTheme.inkSoft,
-                lineHeight = 18.sp
-            )
-        }
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        Field(label = "Best before") {
-            DateField(value = expiry, onChange = { expiry = it }, modifier = Modifier.fillMaxWidth())
-        }
-
-        Field(label = "Where") {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("fridge", "freezer", "pantry").forEach { loc ->
-                    FilterChip(
-                        active = location == loc,
-                        onClick = { location = loc },
-                        text = loc
-                    )
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(18.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-            ChunkyButton(onClick = onCancel, text = "Cancel", variant = "outline", modifier = Modifier.weight(1f))
-            ChunkyButton(
-                onClick = { onSave(location, expiry) },
-                text = "Add to fridge",
-                modifier = Modifier.weight(1f)
             )
         }
         Spacer(modifier = Modifier.height(8.dp))

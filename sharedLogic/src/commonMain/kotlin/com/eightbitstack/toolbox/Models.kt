@@ -45,13 +45,6 @@ data class MealPlanEntry(
     val recipeId: String
 )
 
-/** True if a fridge item matches this ingredient by name (case/whitespace-insensitive).
- *  Shared by both platforms' recipe "have / need" displays. */
-fun ingredientInFridge(name: String, fridge: List<FridgeItem>): Boolean {
-    val key = name.trim().lowercase()
-    return key.isNotEmpty() && fridge.any { it.name.trim().lowercase() == key }
-}
-
 /** Short weekday name ("Mon".."Sun") for a "YYYY-MM-DD" string, computed purely
  *  (Zeller's congruence) so it needs no platform date APIs. Empty if unparseable. */
 fun weekdayShort(date: String): String {

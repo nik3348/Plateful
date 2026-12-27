@@ -11,6 +11,5 @@ class BootReceiver : BroadcastReceiver() {
         AndroidContext.applicationContext = context.applicationContext
         val state = ToolboxRepository().state
         ReminderScheduler.sync(context, state)
-        ExpiryScheduler.sync(context, state)
     }
 }

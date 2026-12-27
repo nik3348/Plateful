@@ -273,8 +273,7 @@ fun RemindersScreen(
                 onSave = { title, time, repeatVal, modeVal ->
                     onSaveReminder(editFor?.id, title, time, repeatVal, modeVal)
                     sheetOpen = false
-                },
-                onCancel = { sheetOpen = false }
+                }
             )
         }
     }
@@ -457,15 +456,18 @@ fun ReminderCard(
 @Composable
 fun ReminderForm(
     initial: Reminder?,
-    onSave: (title: String, time: String, repeat: String, mode: String) -> Unit,
-    onCancel: () -> Unit
+    onSave: (title: String, time: String, repeat: String, mode: String) -> Unit
 ) {
-    var title by remember { mutableStateOf(initial?.title ?: "") }
-    var time by remember { mutableStateOf(initial?.time ?: "09:00") }
-    var mode by remember { mutableStateOf(initial?.mode ?: "banner") }
-    var repeat by remember { mutableStateOf(initial?.repeat ?: "") }
+    val start = listOf(initial?.title ?: "", initial?.time ?: "09:00", initial?.mode ?: "banner", initial?.repeat ?: "")
+    var title by remember { mutableStateOf(start[0]) }
+    var time by remember { mutableStateOf(start[1]) }
+    var mode by remember { mutableStateOf(start[2]) }
+    var repeat by remember { mutableStateOf(start[3]) }
 
     val canSave = title.trim().isNotEmpty()
+    val sheet = LocalSheetGuard.current
+    val changed = listOf(title, time, mode, repeat) != start // read here, not in SideEffect, so edits are tracked
+    SideEffect { sheet.changed = changed }
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Field(label = "What") {
@@ -540,7 +542,7 @@ fun ReminderForm(
 
         Spacer(modifier = Modifier.height(18.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-            ChunkyButton(onClick = onCancel, text = "Cancel", variant = "outline", modifier = Modifier.weight(1f))
+            ChunkyButton(onClick = { sheet.close() }, text = "Cancel", variant = "outline", modifier = Modifier.weight(1f))
             ChunkyButton(
                 onClick = { onSave(title, time, repeat, mode) },
                 text = "Save",

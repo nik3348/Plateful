@@ -2,7 +2,6 @@
 """Add an item to the Toolbox app on the connected phone (debug build only).
 
   ./toolbox-add shopping "Oat milk" --qty "2 cartons"
-  ./toolbox-add fridge Ham --qty 1 --expiry 2027-01-05 --location fridge|freezer|pantry
   ./toolbox-add reminder "Bins out" --time 08:00 --repeat daily|weekdays|weekly|monthly
 
 Without --repeat a reminder fires once, at the next HH:MM. Weekly and monthly start from today.
@@ -15,9 +14,9 @@ import subprocess
 import sys
 
 p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-p.add_argument("type", choices=["shopping", "fridge", "reminder"])
+p.add_argument("type", choices=["shopping", "reminder"])
 p.add_argument("name")
-for option in ("qty", "expiry", "location", "time", "repeat"):
+for option in ("qty", "time", "repeat"):
     p.add_argument("--" + option)
 args = vars(p.parse_args())
 
