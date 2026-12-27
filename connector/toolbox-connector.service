@@ -1,0 +1,12 @@
+[Unit]
+Description=Toolbox app connector
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart="@ROOT@/toolbox" serve
+# Tailscale may come up later than this, and there is no address to listen on until then
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target
