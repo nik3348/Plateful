@@ -23,13 +23,17 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.delay
 
+// One instance per process: each keeps the whole state in memory, so a second writer
+// would overwrite the first one's changes.
+val sharedRepository by lazy { ToolboxRepository() }
+
 @Composable
 fun App(
     onDarkModeChanged: ((Boolean) -> Unit)? = null,
     requestedTab: String? = null,
     onRequestedTabHandled: () -> Unit = {}
 ) {
-    val repository = remember { ToolboxRepository() }
+    val repository = sharedRepository
     var appState by remember { mutableStateOf(repository.state) }
     // Message and the state before the last delete. Any later change clears it, so
     // undoing can never overwrite newer edits.

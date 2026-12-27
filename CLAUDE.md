@@ -21,6 +21,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 cd iosApp && xcodebuild -project iosApp.xcodeproj -scheme iosApp -sdk iphonesimulator -destination 'platform=iOS Simulator,name=iPhone 17' build
 ```
 
+## Adding items for the user
+
+When the user asks to add a shopping item, fridge item or reminder to their app, run `./toolbox-add` (see `--help`), once per item. It needs their phone connected over adb with the debug build installed.
+
 ## Architecture
 
 This is a Kotlin Multiplatform (KMP) project with two modules:
