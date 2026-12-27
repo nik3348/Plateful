@@ -7,6 +7,16 @@ import kotlin.test.assertTrue
 class ToolboxRepositoryTest {
 
     @Test
+    fun testBackslashesSurviveReload() {
+        val storage = MockStorage()
+        val steps = listOf("a\\nb", "a\\pb", "a|b", "a\nb", "ends \\")
+        ToolboxRepository(storage).addRecipe("Odd \\new", emptyList(), steps)
+        val loaded = ToolboxRepository(storage).state.recipes.last()
+        assertEquals("Odd \\new", loaded.name)
+        assertEquals(steps, loaded.steps)
+    }
+
+    @Test
     fun testDefaultStateSeeding() {
         val repo = ToolboxRepository(MockStorage())
         val state = repo.state

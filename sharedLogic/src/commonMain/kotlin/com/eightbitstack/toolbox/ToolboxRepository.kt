@@ -402,7 +402,14 @@ class ToolboxRepository(private val storage: StorageProvider = KeyValueStorage()
     // --- Custom Text-based Serialization ---
 
     private fun escape(s: String): String = s.replace("\\", "\\\\").replace("|", "\\p").replace("\n", "\\n")
-    private fun unescape(s: String): String = s.replace("\\n", "\n").replace("\\p", "|").replace("\\\\", "\\")
+    // One pass, so the second half of an escaped backslash never starts another escape
+    private fun unescape(s: String): String = Regex("""\\([\\np])""").replace(s) {
+        when (it.groupValues[1]) {
+            "n" -> "\n"
+            "p" -> "|"
+            else -> "\\"
+        }
+    }
 
     private fun serializeState(s: ToolboxState): String {
         val sb = StringBuilder()
