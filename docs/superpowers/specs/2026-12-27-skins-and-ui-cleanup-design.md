@@ -55,9 +55,9 @@ Decisions:
 ## How it fits the code
 
 - `Models.kt`: `AppSettings.skin = "modern"`, added last so positional callers hold.
-- `ToolboxRepository.kt`: `setSkin`, plus a `SKIN=` line when saving and loading.
+- `PlatefulRepository.kt`: `setSkin`, plus a `SKIN=` line when saving and loading.
   A missing or unknown value means Modern.
-- `Theme.kt`: `Skin`, the five entries and `LocalSkin`. `ToolboxTheme.*` keeps its
+- `Theme.kt`: `Skin`, the five entries and `LocalSkin`. `PlatefulTheme.*` keeps its
   names and reads from the skin, so screens do not all change at once. Text on the
   main button becomes a token instead of fixed white.
 - `Components.kt`: `Card`, `ChunkyButton`, `FilterChip`, `Tag`, `Kicker`,

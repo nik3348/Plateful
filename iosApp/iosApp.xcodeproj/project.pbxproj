@@ -7,7 +7,7 @@
 	objects = {
 
 /* Begin PBXFileReference section */
-		23E1296B3FA32F5A46C72436 /* Toolbox.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Toolbox.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		23E1296B3FA32F5A46C72436 /* Plateful.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Plateful.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -59,7 +59,7 @@
 		C7D3C22395727A103F2761B0 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				23E1296B3FA32F5A46C72436 /* Toolbox.app */,
+				23E1296B3FA32F5A46C72436 /* Plateful.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -87,7 +87,7 @@
 			packageProductDependencies = (
 			);
 			productName = iosApp;
-			productReference = 23E1296B3FA32F5A46C72436 /* Toolbox.app */;
+			productReference = 23E1296B3FA32F5A46C72436 /* Plateful.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */

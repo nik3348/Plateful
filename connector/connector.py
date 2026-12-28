@@ -1,13 +1,13 @@
-"""Read and change the Toolbox app on the user's phone, over Tailscale.
+"""Read and change the Plateful app on the user's phone, over Tailscale.
 
-  ./toolbox show [recipes|plan|shopping|sections|fridge|reminders|settings]
-  ./toolbox '{"do": "add", "type": "shopping", "name": "Oat milk", "qty": "2"}'
-  ./toolbox '[{...}, {...}]'   several changes, applied in order
-  ./toolbox -              read the change or changes from standard input
-  ./toolbox status         changes still waiting, and the latest answers
-  ./toolbox cancel ID      drop a change the phone has not been sent yet
-  ./toolbox setup          write connector.properties and start the service
-  ./toolbox serve          run the service the app syncs with
+  ./plateful show [recipes|plan|shopping|sections|fridge|reminders|settings]
+  ./plateful '{"do": "add", "type": "shopping", "name": "Oat milk", "qty": "2"}'
+  ./plateful '[{...}, {...}]'   several changes, applied in order
+  ./plateful -              read the change or changes from standard input
+  ./plateful status         changes still waiting, and the latest answers
+  ./plateful cancel ID      drop a change the phone has not been sent yet
+  ./plateful setup          write connector.properties and start the service
+  ./plateful serve          run the service the app syncs with
 
 The changes are described in CLAUDE.md.
 """
@@ -26,7 +26,7 @@ from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
 PROPERTIES = ROOT / "connector.properties"
-DATABASE = Path.home() / ".local/share/toolbox-connector/connector.db"
+DATABASE = Path.home() / ".local/share/plateful-connector/connector.db"
 PORT = 8787
 MAX_BODY = 5 * 1024 * 1024
 
@@ -161,7 +161,7 @@ def setup():
         f.write(f"url=http://{address}:{PORT}\ntoken={token or secrets.token_urlsafe(32)}\n")
     PROPERTIES.chmod(0o600)
 
-    unit = "toolbox-connector.service"
+    unit = "plateful-connector.service"
     units = Path.home() / ".config/systemd/user"
     units.mkdir(parents=True, exist_ok=True)
     (units / unit).write_text((ROOT / "connector" / unit).read_text().replace("@ROOT@", str(ROOT)))
@@ -205,12 +205,12 @@ def send(store, text):
     if isinstance(commands, dict):
         commands = [commands]
     if not commands or not isinstance(commands, list) or not all(isinstance(c, dict) for c in commands):
-        print("Expected a change as a JSON object, or a list of them. See ./toolbox --help")
+        print("Expected a change as a JSON object, or a list of them. See ./plateful --help")
         return 2
     for command in commands:
         store.add(command)
     count = len(commands)
-    print(f"Queued {count} change{'' if count == 1 else 's'}. The phone applies them when it next syncs; ./toolbox status shows its answers.")
+    print(f"Queued {count} change{'' if count == 1 else 's'}. The phone applies them when it next syncs; ./plateful status shows its answers.")
     return 0
 
 

@@ -4,7 +4,7 @@
 
 **Goal:** An agent on the user's machine can read and change everything in the Android app whenever the phone is on Tailscale.
 
-**Architecture:** `./toolbox` writes commands to a SQLite file. A small HTTP service on the machine's Tailscale address hands them to the app, which applies them through `ToolboxRepository` and sends back results and a snapshot.
+**Architecture:** `./plateful` writes commands to a SQLite file. A small HTTP service on the machine's Tailscale address hands them to the app, which applies them through `PlatefulRepository` and sends back results and a snapshot.
 
 **Tech Stack:** Python 3 standard library, systemd user service; Kotlin, `HttpURLConnection`, `JobScheduler`, Android's `org.json`.
 
@@ -14,7 +14,7 @@
 
 - No new runtime dependencies. `org.json:json` is allowed for `androidApp` unit tests only.
 - The repo is public: never commit an address, device name or token.
-- All `ToolboxRepository` access is on the main thread and through `sharedRepository`.
+- All `PlatefulRepository` access is on the main thread and through `sharedRepository`.
 - Set `AndroidContext.applicationContext` before first touching `sharedRepository`; otherwise it loads seed data and can overwrite the user's.
 - Never uninstall the app or clear its data on the user's phone.
 - Command names, fields and allowed values are exactly those in the spec's tables.
@@ -33,7 +33,7 @@
 
 `unescape` replaces in sequence, so a saved `C:\new` loads as `C:\`, a line break, then `ew`.
 
-**Files:** Modify `sharedLogic/src/commonMain/kotlin/com/eightbitstack/toolbox/ToolboxRepository.kt`; Test `sharedLogic/src/commonTest/kotlin/com/eightbitstack/toolbox/ToolboxRepositoryTest.kt`
+**Files:** Modify `sharedLogic/src/commonMain/kotlin/com/eightbitstack/plateful/PlatefulRepository.kt`; Test `sharedLogic/src/commonTest/kotlin/com/eightbitstack/plateful/PlatefulRepositoryTest.kt`
 
 - [ ] **Step 1: Write the failing test**
 
@@ -42,25 +42,25 @@
 fun testBackslashesSurviveReload() {
     val storage = MockStorage()
     val steps = listOf("a\\nb", "a\\pb", "a|b", "a\nb", "ends \\")
-    ToolboxRepository(storage).addRecipe("Odd \\new", emptyList(), steps)
-    val loaded = ToolboxRepository(storage).state.recipes.last()
+    PlatefulRepository(storage).addRecipe("Odd \\new", emptyList(), steps)
+    val loaded = PlatefulRepository(storage).state.recipes.last()
     assertEquals("Odd \\new", loaded.name)
     assertEquals(steps, loaded.steps)
 }
 ```
 
-- [ ] **Step 2:** Run `./gradlew :sharedLogic:testAndroidHostTest --tests "*ToolboxRepositoryTest"`. Expected: this test FAILS.
+- [ ] **Step 2:** Run `./gradlew :sharedLogic:testAndroidHostTest --tests "*PlatefulRepositoryTest"`. Expected: this test FAILS.
 - [ ] **Step 3:** Rewrite `unescape(s: String): String` as one left-to-right pass: `\n` is a line break, `\p` is `|`, `\\` is `\`; any other character after a backslash is kept with it. Leave `escape` and the saved format alone.
 - [ ] **Step 4:** Rerun. Expected: PASS, whole class.
 - [ ] **Step 5:** Commit: `Keep backslashes in saved text`.
 
 ### Task 2: Apply commands and describe the app
 
-**Files:** Create `androidApp/src/main/kotlin/com/eightbitstack/toolbox/Commands.kt`; Modify `androidApp/build.gradle.kts`, `gradle/libs.versions.toml` (test-only `org.json:json`); Test `androidApp/src/test/kotlin/com/eightbitstack/toolbox/CommandsTest.kt`
+**Files:** Create `androidApp/src/main/kotlin/com/eightbitstack/plateful/Commands.kt`; Modify `androidApp/build.gradle.kts`, `gradle/libs.versions.toml` (test-only `org.json:json`); Test `androidApp/src/test/kotlin/com/eightbitstack/plateful/CommandsTest.kt`
 
 **Interfaces — Produces:**
-- `internal fun applyCommand(repo: ToolboxRepository, command: JSONObject): String` returns text starting `ok: ` or `error: `
-- `internal fun snapshot(state: ToolboxState, today: String): JSONObject` with keys `today`, `recipes`, `plan`, `shopping`, `fridge`, `reminders`, `settings`. Items carry `id` and the spec's field names; a plan entry has `date`, `slot`, `recipe` (name), `recipeId`; reminders include `done`.
+- `internal fun applyCommand(repo: PlatefulRepository, command: JSONObject): String` returns text starting `ok: ` or `error: `
+- `internal fun snapshot(state: PlatefulState, today: String): JSONObject` with keys `today`, `recipes`, `plan`, `shopping`, `fridge`, `reminders`, `settings`. Items carry `id` and the spec's field names; a plan entry has `date`, `slot`, `recipe` (name), `recipeId`; reminders include `done`.
 
 - [ ] **Step 1: Write the failing tests.** Use an in-memory `StorageProvider`, as `AddReceiverTest` does, and a helper `run(json: String) = applyCommand(repo, JSONObject(json))`.
 
@@ -85,9 +85,9 @@ fun testBackslashesSurviveReload() {
 - [ ] **Step 4:** Rerun. Expected: PASS.
 - [ ] **Step 5:** Commit: `Add commands that read and change the app`.
 
-### Task 3: The service and the `./toolbox` command
+### Task 3: The service and the `./plateful` command
 
-**Files:** Create `connector/connector.py`, `connector/test_connector.py`, `connector/toolbox-connector.service`, `toolbox` (executable, calls `connector.main()`); Modify `.gitignore` (add `connector.properties`)
+**Files:** Create `connector/connector.py`, `connector/test_connector.py`, `connector/plateful-connector.service`, `plateful` (executable, calls `connector.main()`); Modify `.gitignore` (add `connector.properties`)
 
 **Interfaces — Produces:**
 - `POST /sync`, header `Authorization: Bearer <token>`. Request: `{"snapshot": {...}, "results": [{"id": 1, "message": "ok: ..."}]}`. Response: `{"commands": [{"id": 1, "command": {...}}]}`, oldest first, only those without a result.
@@ -108,18 +108,18 @@ fun testBackslashesSurviveReload() {
 | `test_show_age` | `show` prints the snapshot and how old it is; with none, says the phone has not synced yet |
 
 - [ ] **Step 2:** Run `python3 -m unittest discover connector`. Expected: FAIL, no module `connector`.
-- [ ] **Step 3:** Implement. Data goes in `~/.local/share/toolbox-connector/connector.db`, folder mode 700. Compare tokens with `hmac.compare_digest`. CLI forms: `./toolbox '<json>'` (or `-` for standard input), `show [section]`, `status` (pending and last 10 results), `cancel <id>`, `serve`, and `setup`, which writes `connector.properties` (mode 600, never replacing an existing token) using `tailscale ip -4`, then installs and starts the user service. The service binds only to the address in `url`, with `Restart=always` and `RestartSec=5` because Tailscale may start later.
+- [ ] **Step 3:** Implement. Data goes in `~/.local/share/plateful-connector/connector.db`, folder mode 700. Compare tokens with `hmac.compare_digest`. CLI forms: `./plateful '<json>'` (or `-` for standard input), `show [section]`, `status` (pending and last 10 results), `cancel <id>`, `serve`, and `setup`, which writes `connector.properties` (mode 600, never replacing an existing token) using `tailscale ip -4`, then installs and starts the user service. The service binds only to the address in `url`, with `Restart=always` and `RestartSec=5` because Tailscale may start later.
 - [ ] **Step 4:** Rerun. Expected: PASS.
-- [ ] **Step 5:** Run `./toolbox setup`, then `systemctl --user is-active toolbox-connector`. Expected: `active`; `ss -ltn` shows port 8787 on the Tailscale address only.
+- [ ] **Step 5:** Run `./plateful setup`, then `systemctl --user is-active plateful-connector`. Expected: `active`; `ss -ltn` shows port 8787 on the Tailscale address only.
 - [ ] **Step 6:** Commit: `Add the connector service and command`. Check that `git status` does not list `connector.properties`.
 
 ### Task 4: The app syncs
 
-**Files:** Create `androidApp/src/main/kotlin/com/eightbitstack/toolbox/Connector.kt`, `ConnectorJob.kt` beside it; Modify `androidApp/build.gradle.kts`, `androidApp/src/main/AndroidManifest.xml`, `App.kt`, `MainActivity.kt`; Test `androidApp/src/test/kotlin/com/eightbitstack/toolbox/ConnectorTest.kt`
+**Files:** Create `androidApp/src/main/kotlin/com/eightbitstack/plateful/Connector.kt`, `ConnectorJob.kt` beside it; Modify `androidApp/build.gradle.kts`, `androidApp/src/main/AndroidManifest.xml`, `App.kt`, `MainActivity.kt`; Test `androidApp/src/test/kotlin/com/eightbitstack/plateful/ConnectorTest.kt`
 
 **Interfaces**
 - Consumes: `applyCommand`, `snapshot` (Task 2); `/sync` and `connector.properties` (Task 3).
-- Produces: `class AppliedLog(storage: StorageProvider)` with `val lastId: Long`, `fun record(id: Long, message: String)`, `fun unsent(): JSONArray`, `fun clearSent(sent: JSONArray)`; `internal fun applyAll(repo: ToolboxRepository, commands: JSONArray, log: AppliedLog): Int`; `object Connector { suspend fun sync(context: Context): Boolean }`.
+- Produces: `class AppliedLog(storage: StorageProvider)` with `val lastId: Long`, `fun record(id: Long, message: String)`, `fun unsent(): JSONArray`, `fun clearSent(sent: JSONArray)`; `internal fun applyAll(repo: PlatefulRepository, commands: JSONArray, log: AppliedLog): Int`; `object Connector { suspend fun sync(context: Context): Boolean }`.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -145,15 +145,15 @@ fun testBackslashesSurviveReload() {
 - [ ] **Step 6:** Run `./gradlew :sharedLogic:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:assembleDebug`, then repeat `assembleDebug` with `connector.properties` moved aside, and put it back. Expected: BUILD SUCCESSFUL both times.
 - [ ] **Step 7:** Commit: `Sync the app with the connector over Tailscale`.
 
-### Task 5: Replace `toolbox-add` and try it on the phone
+### Task 5: Replace `plateful-add` and try it on the phone
 
-**Files:** Delete `toolbox-add`, `androidApp/src/debug/AndroidManifest.xml`, `AddReceiver.kt`, `AddReceiverTest.kt`; Modify `CLAUDE.md`
+**Files:** Delete `plateful-add`, `androidApp/src/debug/AndroidManifest.xml`, `AddReceiver.kt`, `AddReceiverTest.kt`; Modify `CLAUDE.md`
 
-- [ ] **Step 1:** Delete the four files. In `CLAUDE.md`, replace "Adding items for the user" with: run `./toolbox show` first and use its ids and its `today`; the command tables from the spec; confirm a delete unless the user clearly named the item; if a change is waiting, say so and do not send it again.
-- [ ] **Step 2:** Run all tests and the build as in Task 4, Step 6. Commit: `Replace toolbox-add with the connector`.
+- [ ] **Step 1:** Delete the four files. In `CLAUDE.md`, replace "Adding items for the user" with: run `./plateful show` first and use its ids and its `today`; the command tables from the spec; confirm a delete unless the user clearly named the item; if a change is waiting, say so and do not send it again.
+- [ ] **Step 2:** Run all tests and the build as in Task 4, Step 6. Commit: `Replace plateful-add with the connector`.
 - [ ] **Step 3:** Build with `connector.properties` in place and send the APK to the phone with `tailscale file cp`; the user installs it. If Android reports a conflict with the installed app, its signing key differs: STOP and ask. Do not uninstall, which would erase their data.
 - [ ] **Step 4:** With the user, check:
-  1. App open: `./toolbox show` prints their real data, seconds old.
+  1. App open: `./plateful show` prints their real data, seconds old.
   2. Add "Connector test" with 2 ingredients. It appears within about 10 seconds; the command prints `ok:`.
   3. Turn Tailscale off and add a shopping item: reported as waiting. The app still opens quickly. Turn Tailscale on: the item appears once.
   4. Close the app and queue an item. It arrives without opening the app; note how long that took.

@@ -1,6 +1,6 @@
 TEAM_ID=
 
-PRODUCT_NAME=Toolbox
+PRODUCT_NAME=Plateful
 PRODUCT_BUNDLE_IDENTIFIER=com.eightbitstack.toolbox.Toolbox$(TEAM_ID)
 
 CURRENT_PROJECT_VERSION=1

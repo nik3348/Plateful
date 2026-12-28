@@ -23,7 +23,7 @@ app data leaves the user's own devices.
 1. **App fetches changes over Tailscale (planned).** A small service on the machine holds
    changes; the app collects them. No Wireless debugging. Changes wait if the phone is away.
    Costs: a service to run, and the app gains internet permission.
-2. **Push over adb, extending `toolbox-add` (picked first, then dropped).** Nothing to host,
+2. **Push over adb, extending `plateful-add` (picked first, then dropped).** Nothing to host,
    but on 2026-12-27 adb over Tailscale connected about once in a dozen tries, then dropped,
    while Tailscale itself stayed up.
 3. **Public mailbox plus a real MCP connector.** Works from any Claude app, but puts data
@@ -31,8 +31,8 @@ app data leaves the user's own devices.
 
 ## How it behaves
 
-- `./toolbox '<json>'` queues one change, or a list of them, and returns at once.
-  `./toolbox status` shows the phone's answers. `./toolbox show` prints the app's contents as last
+- `./plateful '<json>'` queues one change, or a list of them, and returns at once.
+  `./plateful status` shows the phone's answers. `./plateful show` prints the app's contents as last
   sent, with their age.
 - The app syncs when opened, every 10 seconds while open, and about every 15 minutes in the
   background (Android may delay this). A reminder due sooner than that needs the app opened.
@@ -47,7 +47,7 @@ app data leaves the user's own devices.
 - The service listens only on the machine's Tailscale address and requires a token. Address
   and token live in a git-ignored file read at build time: this repo is public. A build
   without that file has the connector off.
-- `toolbox-add` and its receiver are removed.
+- `plateful-add` and its receiver are removed.
 
 ## Commands
 

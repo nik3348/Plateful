@@ -21,7 +21,7 @@ enum ReminderScheduler {
     /// Align scheduled notifications with the current state: (re)schedule every active
     /// reminder and cancel requests whose reminders were deleted, turned off, or
     /// (for one-shots) already completed.
-    static func sync(state: ToolboxState) {
+    static func sync(state: PlatefulState) {
         let center = UNUserNotificationCenter.current()
         let active = state.reminders.filter { $0.on && shouldSchedule($0, doneIds: state.doneIds) }
 

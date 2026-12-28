@@ -12,7 +12,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ./gradlew :sharedLogic:testAndroidHostTest
 
 # Run a single test class
-./gradlew :sharedLogic:testAndroidHostTest --tests "com.eightbitstack.toolbox.ToolboxRepositoryTest"
+./gradlew :sharedLogic:testAndroidHostTest --tests "com.eightbitstack.plateful.PlatefulRepositoryTest"
 
 # Run iOS simulator tests (requires macOS + Xcode)
 ./gradlew :sharedLogic:iosSimulatorArm64Test
@@ -23,13 +23,13 @@ cd iosApp && xcodebuild -project iosApp.xcodeproj -scheme iosApp -sdk iphonesimu
 
 ## Reading and changing the user's app
 
-When the user asks to add, change, remove or look up anything in their app (recipes, meal plan, shopping, kitchen items and sections, reminders, settings), use `./toolbox`. The app collects changes over Tailscale: about every 10 seconds while open, and roughly every 15 minutes when closed. Commands are in the tables below; `./toolbox --help` lists the rest.
+When the user asks to add, change, remove or look up anything in their app (recipes, meal plan, shopping, kitchen items and sections, reminders, settings), use `./plateful`. The app collects changes over Tailscale: about every 10 seconds while open, and roughly every 15 minutes when closed. Commands are in the tables below; `./plateful --help` lists the rest.
 
-- Run `./toolbox show` first. Use its ids, and its `today` for dates: the phone may be in another time zone. Check its age, since the phone may have changed since.
-- Queue changes with `./toolbox '<json>'`: one object, or a list for several, applied in order. Use `./toolbox -` with the JSON on standard input when the text has quotes.
+- Run `./plateful show` first. Use its ids, and its `today` for dates: the phone may be in another time zone. Check its age, since the phone may have changed since.
+- Queue changes with `./plateful '<json>'`: one object, or a list for several, applied in order. Use `./plateful -` with the JSON on standard input when the text has quotes.
 - Queue and move on: the user is happy for the phone to catch up when it next connects. Do not wait for it or send a change again.
 - Confirm before deleting unless the user clearly named the item. The answer holds the deleted item, so it can be added back.
-- `./toolbox status` shows what is waiting and how the phone answered. Check it before queueing more, and tell the user about any new `error:`, which means that change was not applied.
+- `./plateful status` shows what is waiting and how the phone answered. Check it before queueing more, and tell the user about any new `error:`, which means that change was not applied.
 - A reminder due within minutes needs the app opened to arrive in time.
 
 Omitted fields on `edit` stay as they are. `match` is an id or exact name.
@@ -60,14 +60,14 @@ Patterns: grid, plain, dots. Adding a recipe whose name exists is refused. Accen
 
 This is a Kotlin Multiplatform (KMP) project with two modules:
 
-- **`androidApp`** — Android-only UI. All screens are Jetpack Compose. No ViewModel layer; state flows directly from `ToolboxRepository` via a listener callback (`onStateChanged`).
+- **`androidApp`** — Android-only UI. All screens are Jetpack Compose. No ViewModel layer; state flows directly from `PlatefulRepository` via a listener callback (`onStateChanged`).
 - **`sharedLogic`** — KMP library shared between Android and iOS. Contains models, business logic, storage abstraction, and date utilities.
 
-There is also **`iosApp/`** (an Xcode project, not a Gradle module): a SwiftUI app whose screens live in `ContentView.swift`. It consumes the `SharedLogic` framework directly; `ToolboxObservableState` wraps `ToolboxRepository` as an `ObservableObject` and mirrors the Android listener pattern.
+There is also **`iosApp/`** (an Xcode project, not a Gradle module): a SwiftUI app whose screens live in `ContentView.swift`. It consumes the `SharedLogic` framework directly; `PlatefulObservableState` wraps `PlatefulRepository` as an `ObservableObject` and mirrors the Android listener pattern.
 
 ### State management
 
-`ToolboxRepository` (`sharedLogic`) owns the single source of truth (`ToolboxState`). It follows a reducer-like pattern: every mutation goes through an action method that replaces `state` via `copy()`, which triggers `saveState()` and notifies all registered `Listener` instances.
+`PlatefulRepository` (`sharedLogic`) owns the single source of truth (`PlatefulState`). It follows a reducer-like pattern: every mutation goes through an action method that replaces `state` via `copy()`, which triggers `saveState()` and notifies all registered `Listener` instances.
 
 `App.kt` registers a listener via `DisposableEffect` and drives the whole UI from a single `appState` variable. Screens receive slices of state as parameters and report actions back via lambdas — screens have no direct repository access.
 
@@ -83,20 +83,24 @@ State is serialized to a custom pipe-delimited text format (not JSON/protobuf) a
 
 If the stored string is missing or fails to parse, `getSeedState()` provides realistic seed data.
 
+### Old names kept on purpose
+
+The app was called Toolbox. The Android `applicationId`, the iOS bundle identifier, `toolbox_prefs`, `toolbox-state-v1` and the iOS notification prefixes keep that name: changing them would lose the user's data or reminders. Don't rename them.
+
 ### Connector
 
-`connector/` holds the service and command line behind `./toolbox` (Python, standard library only; `python3 -m unittest discover connector`). On Android, `Connector.kt` syncs with it and `Commands.kt` applies the changes through `sharedRepository`. `./toolbox setup` writes the git-ignored `connector.properties` that the Android build reads; without that file the connector is off. This repo is public: never commit an address or token.
+`connector/` holds the service and command line behind `./plateful` (Python, standard library only; `python3 -m unittest discover connector`). On Android, `Connector.kt` syncs with it and `Commands.kt` applies the changes through `sharedRepository`. `./plateful setup` writes the git-ignored `connector.properties` that the Android build reads; without that file the connector is off. This repo is public: never commit an address or token.
 
 ### Theming
 
 `Theme.kt` (androidApp) defines a bespoke design system — **not** Material3 theming:
 - `Skin` / `Skins` — five whole looks (Modern is the default), each with light and dark colors, fonts, corners, borders and label case. To add one, describe it and list it in `Skins`
 - Saved skin ids differ from the labels on purpose: `kraft` is Paper, `classic` is 8bitstack, and an old saved `paper` falls back to Modern. Don't rename them
-- `ToolboxTheme` — singleton object whose `@Composable` tokens (colors, fonts, corners, strokes, labels) read from `LocalSkin` and `LocalDarkMode`
+- `PlatefulTheme` — singleton object whose `@Composable` tokens (colors, fonts, corners, strokes, labels) read from `LocalSkin` and `LocalDarkMode`
 - `BrandPalette` / `BrandPalettes` — four accent themes (indigo, forest, cyber, sunset), only selectable in the 8bitstack skin
 - `LocalSkin`, `LocalBrandPalette`, `LocalDarkMode` — `CompositionLocal` values set in `App.kt` and consumed anywhere in the tree
 
-Use `ToolboxTheme.*` (e.g. `ToolboxTheme.surface`, `ToolboxTheme.corner(...)`) rather than hardcoded colors or shapes so every skin, dark mode and accent keeps working.
+Use `PlatefulTheme.*` (e.g. `PlatefulTheme.surface`, `PlatefulTheme.corner(...)`) rather than hardcoded colors or shapes so every skin, dark mode and accent keeps working.
 
 Icons come only from `Glyph` in `Icons.kt`, drawn by `GlyphIcon` in a theme color. Don't use emoji or arrow characters as icons.
 

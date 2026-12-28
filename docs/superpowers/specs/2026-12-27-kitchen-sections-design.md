@@ -94,7 +94,7 @@ Added 6, you have 5
 
 - Add puts that ingredient on the list with the recipe's quantity. When nothing was left off, the current short message appears. Undo still covers the original addition.
 
-## `./toolbox`
+## `./plateful`
 
 - `fridge` items gain `low`. Their `location` takes a section name (ignoring capitals) or id, and `show` gives the section name. The default is the first section.
 - A new `section` type supports add (`name`), edit (`match`, `name`, `position` from 1) and delete (`match`, plus `moveTo` when it holds items).

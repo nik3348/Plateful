@@ -1,4 +1,4 @@
-rootProject.name = "Toolbox"
+rootProject.name = "Plateful"
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
 pluginManagement {

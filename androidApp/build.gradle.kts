@@ -13,7 +13,7 @@ kotlin {
     }
 }
 
-// Written by `./toolbox setup`. Without it the app is built with the connector off.
+// Written by `./plateful setup`. Without it the app is built with the connector off.
 val connector = Properties().apply {
     providers.fileContents(rootProject.layout.projectDirectory.file("connector.properties")).asText.orNull
         ?.let { load(it.reader()) }
@@ -41,10 +41,11 @@ dependencies {
 }
 
 android {
-    namespace = "com.eightbitstack.toolbox"
+    namespace = "com.eightbitstack.plateful"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
 
     defaultConfig {
+        // The old name on purpose: with another id Android sees a different app, without the saved data
         applicationId = "com.eightbitstack.toolbox"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()

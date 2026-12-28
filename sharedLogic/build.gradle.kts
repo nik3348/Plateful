@@ -17,7 +17,7 @@ kotlin {
     }
     
     androidLibrary {
-       namespace = "com.eightbitstack.toolbox.sharedLogic"
+       namespace = "com.eightbitstack.plateful.sharedLogic"
        compileSdk = libs.versions.android.compileSdk.get().toInt()
        minSdk = libs.versions.android.minSdk.get().toInt()
     

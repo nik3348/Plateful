@@ -14,7 +14,7 @@ tells the target screen which item to open.
 
 ## Global Constraints
 
-- Android only. Use `ToolboxTheme.*`, never fixed colors or shapes.
+- Android only. Use `PlatefulTheme.*`, never fixed colors or shapes.
 - Touch targets are at least 48 dp.
 - Tests: `ANDROID_HOME=~/Android/Sdk ./gradlew :androidApp:testDebugUnitTest`
 

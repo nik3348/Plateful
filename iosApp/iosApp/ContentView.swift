@@ -51,7 +51,7 @@ let SwiftBrandPalettes: [String: SwiftBrandPalette] = [
     "sunset": SwiftSunset
 ]
 
-// Dark-aware theme tokens, mirroring Android's ToolboxTheme.
+// Dark-aware theme tokens, mirroring Android's PlatefulTheme.
 struct SwiftTheme {
     let isDark: Bool
     let ink: Color
@@ -116,7 +116,7 @@ struct SwiftTheme {
 
 extension View {
     // Card chrome shared across screens.
-    func toolboxCard(_ theme: SwiftTheme, radius: CGFloat = 16) -> some View {
+    func platefulCard(_ theme: SwiftTheme, radius: CGFloat = 16) -> some View {
         self
             .background(theme.surface)
             .cornerRadius(radius)
@@ -184,11 +184,11 @@ extension Recipe: Identifiable {}
 
 // MARK: State Observer matching Kotlin Repository State
 
-class ToolboxObservableState: ObservableObject, ToolboxRepositoryListener {
-    @Published var state: ToolboxState
-    private let repo: ToolboxRepository
+class PlatefulObservableState: ObservableObject, PlatefulRepositoryListener {
+    @Published var state: PlatefulState
+    private let repo: PlatefulRepository
 
-    init(repo: ToolboxRepository) {
+    init(repo: PlatefulRepository) {
         self.repo = repo
         self.state = repo.state
         repo.addListener(listener: self)
@@ -196,7 +196,7 @@ class ToolboxObservableState: ObservableObject, ToolboxRepositoryListener {
         repo.rolloverIfNeeded()
     }
 
-    func onStateChanged(state: ToolboxState) {
+    func onStateChanged(state: PlatefulState) {
         DispatchQueue.main.async {
             self.state = state
         }
@@ -273,7 +273,7 @@ class ToolboxObservableState: ObservableObject, ToolboxRepositoryListener {
 }
 
 struct ContentView: View {
-    @StateObject var store = ToolboxObservableState(repo: ToolboxRepository(storage: KeyValueStorage()))
+    @StateObject var store = PlatefulObservableState(repo: PlatefulRepository(storage: KeyValueStorage()))
     @State private var activeTab = "home"
 
     var accentBinding: Binding<String> {
@@ -542,7 +542,7 @@ struct SwiftTabBar: View {
 // MARK: Home
 
 struct SwiftHomeScreen: View {
-    @ObservedObject var store: ToolboxObservableState
+    @ObservedObject var store: PlatefulObservableState
     @Binding var activeTab: String
     let palette: SwiftBrandPalette
     let theme: SwiftTheme
@@ -573,8 +573,8 @@ struct SwiftHomeScreen: View {
             VStack(alignment: .leading, spacing: 16) {
                 // Header
                 HStack {
-                    Text("🕹")
-                    Text(showFlourishes ? "toolbox" : "8bit toolbox")
+                    Text("🍽️")
+                    Text("Plateful")
                         .font(showFlourishes ? .system(.subheadline, design: .monospaced) : .headline)
                         .foregroundColor(theme.ink)
                     Spacer()
@@ -751,7 +751,7 @@ struct SwiftHomeScreen: View {
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .toolboxCard(theme)
+            .platefulCard(theme)
         }
         .buttonStyle(PlainButtonStyle())
     }
@@ -771,7 +771,7 @@ struct SwiftHomeScreen: View {
             }
             .frame(maxWidth: .infinity, minHeight: 96, alignment: .leading)
             .padding(14)
-            .toolboxCard(theme)
+            .platefulCard(theme)
         }
         .buttonStyle(PlainButtonStyle())
         .disabled(tab == nil)
@@ -781,7 +781,7 @@ struct SwiftHomeScreen: View {
 // MARK: Reminders
 
 struct SwiftRemindersScreen: View {
-    @ObservedObject var store: ToolboxObservableState
+    @ObservedObject var store: PlatefulObservableState
     let palette: SwiftBrandPalette
     let theme: SwiftTheme
 
@@ -983,7 +983,7 @@ struct SwiftRemindersScreen: View {
                 .background(theme.bg)
             }
         }
-        .toolboxCard(theme)
+        .platefulCard(theme)
         .onTapGesture { expandedId = expanded ? nil : r.id }
     }
 }
@@ -1079,7 +1079,7 @@ struct ReminderFormView: View {
 // MARK: Fridge
 
 struct SwiftFridgeScreen: View {
-    @ObservedObject var store: ToolboxObservableState
+    @ObservedObject var store: PlatefulObservableState
     let palette: SwiftBrandPalette
     let theme: SwiftTheme
 
@@ -1179,7 +1179,7 @@ struct SwiftFridgeScreen: View {
                 .padding(12)
             }
         }
-        .toolboxCard(theme)
+        .platefulCard(theme)
         .onTapGesture { expandedId = expanded ? nil : item.id }
     }
 }
@@ -1257,7 +1257,7 @@ struct FridgeFormView: View {
 // MARK: Shopping
 
 struct SwiftShoppingScreen: View {
-    @ObservedObject var store: ToolboxObservableState
+    @ObservedObject var store: PlatefulObservableState
     let palette: SwiftBrandPalette
     let theme: SwiftTheme
 
@@ -1366,7 +1366,7 @@ struct SwiftShoppingScreen: View {
             }.buttonStyle(PlainButtonStyle())
         }
         .padding()
-        .toolboxCard(theme, radius: 14)
+        .platefulCard(theme, radius: 14)
     }
 }
 
@@ -1452,7 +1452,7 @@ struct SendToFridgeView: View {
 // MARK: Recipes
 
 struct SwiftRecipesScreen: View {
-    @ObservedObject var store: ToolboxObservableState
+    @ObservedObject var store: PlatefulObservableState
     let palette: SwiftBrandPalette
     let theme: SwiftTheme
 
@@ -1516,7 +1516,7 @@ struct SwiftRecipesScreen: View {
             Spacer()
             Image(systemName: "chevron.right").foregroundColor(theme.inkMute).font(.caption)
         }
-        .padding().toolboxCard(theme, radius: 14)
+        .padding().platefulCard(theme, radius: 14)
     }
 }
 
@@ -1535,7 +1535,7 @@ extension View {
 }
 
 struct RecipeDetailView: View {
-    @ObservedObject var store: ToolboxObservableState
+    @ObservedObject var store: PlatefulObservableState
     let recipe: Recipe
     let palette: SwiftBrandPalette
     let theme: SwiftTheme
@@ -1747,7 +1747,7 @@ struct MealSlotRef: Identifiable {
 }
 
 struct SwiftMealPlannerScreen: View {
-    @ObservedObject var store: ToolboxObservableState
+    @ObservedObject var store: PlatefulObservableState
     let palette: SwiftBrandPalette
     let theme: SwiftTheme
 
@@ -1816,7 +1816,7 @@ struct SwiftMealPlannerScreen: View {
                 if i != mealSlots.count - 1 { Divider() }
             }
         }
-        .padding(14).toolboxCard(theme)
+        .padding(14).platefulCard(theme)
     }
 
     func mealPicker(_ ref: MealSlotRef) -> some View {
@@ -1856,7 +1856,7 @@ struct SwiftMealPlannerScreen: View {
 // MARK: Settings
 
 struct SwiftMeScreen: View {
-    @ObservedObject var store: ToolboxObservableState
+    @ObservedObject var store: PlatefulObservableState
     @Binding var activeTab: String
     @Binding var accent: String
     @Binding var darkMode: Bool
@@ -1909,7 +1909,7 @@ struct SwiftMeScreen: View {
                     }
                     .padding(14)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .toolboxCard(theme)
+                    .platefulCard(theme)
                 }
 
                 // Backdrop
@@ -1925,7 +1925,7 @@ struct SwiftMeScreen: View {
                     }
                     .padding(14)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .toolboxCard(theme)
+                    .platefulCard(theme)
                 }
 
                 SwiftChunkyButton(text: "Reset app data", palette: palette, variant: "outline", size: "sm", fullWidth: true) {

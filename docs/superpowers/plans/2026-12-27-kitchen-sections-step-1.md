@@ -4,7 +4,7 @@
 
 **Goal:** Turn the Fridge tab into a Kitchen with the user's own sections, a "Running low" mark and a "Put away" step for bought items.
 
-**Architecture:** `ToolboxState` gains a list of sections and a map of remembered places. `FridgeItem.location` already holds `fridge`, `freezer` or `pantry`; it becomes a section id, so saved items need no conversion. All rules live in `sharedLogic`; the Android screens, connector commands and iPhone app call them.
+**Architecture:** `PlatefulState` gains a list of sections and a map of remembered places. `FridgeItem.location` already holds `fridge`, `freezer` or `pantry`; it becomes a section id, so saved items need no conversion. All rules live in `sharedLogic`; the Android screens, connector commands and iPhone app call them.
 
 **Tech Stack:** Kotlin Multiplatform, Jetpack Compose, SwiftUI, Python standard library. No new dependencies.
 
@@ -17,7 +17,7 @@
 - An item pointing to a missing section shows in the first one.
 - Quantity is optional for kitchen items. Shopping items keep defaulting to `1`.
 - The tab id stays `fridge`, as do the names `FridgeItem`, `state.fridge` and the connector type `fridge`. Only visible words change to "Kitchen".
-- Android UI uses `ToolboxTheme.*` and `Glyph` icons, with touch targets of at least 48 dp.
+- Android UI uses `PlatefulTheme.*` and `Glyph` icons, with touch targets of at least 48 dp.
 - Every user action is one repository call that sets `state` once, so Undo restores all of it.
 - Work on a branch, not `main`. Never commit `connector.properties`.
 
@@ -41,9 +41,9 @@ Commands, run from the repo root with `ANDROID_HOME=~/Android/Sdk`:
 ### Task 1: Sections and remembered places
 
 **Files:**
-- Create: `sharedLogic/src/commonMain/kotlin/com/eightbitstack/toolbox/Kitchen.kt`
-- Modify: `Models.kt`, `ToolboxRepository.kt` in the same folder
-- Test: create `sharedLogic/src/commonTest/kotlin/com/eightbitstack/toolbox/KitchenTest.kt`; extend `androidApp/src/test/kotlin/com/eightbitstack/toolbox/SaveFormsTest.kt`
+- Create: `sharedLogic/src/commonMain/kotlin/com/eightbitstack/plateful/Kitchen.kt`
+- Modify: `Models.kt`, `PlatefulRepository.kt` in the same folder
+- Test: create `sharedLogic/src/commonTest/kotlin/com/eightbitstack/plateful/KitchenTest.kt`; extend `androidApp/src/test/kotlin/com/eightbitstack/plateful/SaveFormsTest.kt`
 
 **Interfaces, produced:**
 
@@ -51,17 +51,17 @@ Commands, run from the repo root with `ANDROID_HOME=~/Android/Sdk`:
 // Models.kt
 data class KitchenSection(val id: String, val name: String)
 // FridgeItem gains, last:   val low: Boolean = false
-// ToolboxState gains, last: val sections: List<KitchenSection> = DEFAULT_SECTIONS,
+// PlatefulState gains, last: val sections: List<KitchenSection> = DEFAULT_SECTIONS,
 //                           val places: Map<String, String> = emptyMap()  // nameKey to section id
 
 // Kitchen.kt
 val DEFAULT_SECTIONS: List<KitchenSection>
 fun nameKey(name: String): String
-fun ToolboxState.sectionOf(item: FridgeItem): KitchenSection   // first section if missing
-fun ToolboxState.sectionFor(name: String): KitchenSection      // remembered place, else first
-fun ToolboxState.itemsIn(sectionId: String): List<FridgeItem>  // uses sectionOf; dated first, soonest on top, then name
+fun PlatefulState.sectionOf(item: FridgeItem): KitchenSection   // first section if missing
+fun PlatefulState.sectionFor(name: String): KitchenSection      // remembered place, else first
+fun PlatefulState.itemsIn(sectionId: String): List<FridgeItem>  // uses sectionOf; dated first, soonest on top, then name
 
-// ToolboxRepository
+// PlatefulRepository
 fun addSection(name: String): Boolean
 fun renameSection(id: String, name: String): Boolean
 fun moveSection(id: String, index: Int)                        // zero-based, clamped
@@ -126,7 +126,7 @@ Saving: append `|low` to each `[FRIDGE]` line. Add `[SECTIONS]` (`id|name`) and 
 
 ### Task 2: Running low and putting away
 
-**Files:** Modify `ToolboxRepository.kt`. Test: `KitchenTest.kt`.
+**Files:** Modify `PlatefulRepository.kt`. Test: `KitchenTest.kt`.
 
 **Interfaces, produced:**
 
@@ -150,7 +150,7 @@ fun putAway(sections: Map<String, String>)   // shopping item id to section id
 
 ### Task 3: Connector commands
 
-**Files:** Modify `androidApp/src/main/kotlin/com/eightbitstack/toolbox/Commands.kt`, the usage text in `connector/connector.py`, and `CLAUDE.md`. Test: `CommandsTest.kt`.
+**Files:** Modify `androidApp/src/main/kotlin/com/eightbitstack/plateful/Commands.kt`, the usage text in `connector/connector.py`, and `CLAUDE.md`. Test: `CommandsTest.kt`.
 
 **Consumes:** the repository functions from Tasks 1 and 2.
 
@@ -170,7 +170,7 @@ fun putAway(sections: Map<String, String>)   // shopping item id to section id
   - `snapshotHasEverything`: keys now include `sections`, whose first entry is `{"id":"fridge","name":"Fridge"}`. The fridge item's `location` is `Fridge` and its `low` is false.
 - [ ] **Step 2: Run Android tests.** Expected: the new tests fail.
 - [ ] **Step 3: Implement.** Resolve sections by name first, then id. Check every field before the first repository call, so a refused command changes nothing. An unknown section's message lists the section names.
-- [ ] **Step 4: Update the docs.** Add `sections` to the `show` usage in `connector.py`. In `CLAUDE.md`, update the `fridge` row, add a `section` row with `name`, `position` (edit only) and `moveTo` (delete only), add `Kitchen.kt` to the architecture notes, and mention sections in the list of things `./toolbox` manages.
+- [ ] **Step 4: Update the docs.** Add `sections` to the `show` usage in `connector.py`. In `CLAUDE.md`, update the `fridge` row, add a `section` row with `name`, `position` (edit only) and `moveTo` (delete only), add `Kitchen.kt` to the architecture notes, and mention sections in the list of things `./plateful` manages.
 - [ ] **Step 5: Run Android and connector tests.** Expected: all pass.
 - [ ] **Step 6: Commit** `Let the connector manage kitchen sections`
 
@@ -188,7 +188,7 @@ fun putAway(sections: Map<String, String>)   // shopping item id to section id
 ```kotlin
 @Composable
 fun EditSections(
-    state: ToolboxState,
+    state: PlatefulState,
     onAdd: (String) -> Boolean,
     onRename: (id: String, name: String) -> Boolean,
     onMove: (id: String, index: Int) -> Unit,
